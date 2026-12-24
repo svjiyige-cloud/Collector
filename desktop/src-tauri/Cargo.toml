@@ -1,0 +1,64 @@
+[package]
+name = "unified-collector-desktop"
+version = "0.1.0"
+description = "unified-collector 桌面端（Tauri 壳，前端与 web 共用 web/）"
+edition = "2021"
+
+[lib]
+name = "unified_collector_desktop_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+# tray-icon = 菜单栏托盘；macos-private-api = macOS 透明窗口（quick 小窗圆角卡片）；
+# image-png = 编译期装载 png 托盘图标（include_bytes）
+tauri = { version = "2", features = ["tray-icon", "macos-private-api", "image-png", "devtools"] }
+# 卡片 URL 外链在系统默认浏览器打开（前端 invoke plugin:opener|open_url；Android 走系统 intent）
+tauri-plugin-opener = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+# 数据层 Rust 化（2026-10-14）：WS live query + 订阅缓存 + 写离线队列全部
+# 搬进 Rust（rtstore），webview 变纯展示。2026-11-13 起 crate 改从自建 sparse
+# registry 消费（crates.youquxing.com，registry 名 `unkey` 见
+# .cargo/config.toml）——源码真身在 unified-service/packages/realtime/rust，
+# 本仓不再保留副本。协议与 TS SDK（私服包 @unified-service/realtime）同源，
+# 跨实现协议变更时两侧一起改。
+unified-realtime = { version = "0.2.6", registry = "unkey" }
+# rtstore supervise 循环（spawn/sleep/mpsc）；Android 同样需要（原桌面专属
+# 段的 time 不够且不进 mobile 编译）
+tokio = { version = "1", features = ["rt", "time", "sync"] }
+# 离线队列（WAL）条目 mid——与 unified-realtime 依赖树同版本，零新增编译
+uuid = { version = "1", features = ["v4"] }
+tauri-plugin-clipboard-manager = "2"
+tauri-plugin-fs = "2"
+# 系统通知（到期提醒，2026-10-03）：WKWebView 无 Web Notification API，必须原生
+tauri-plugin-notification = "2"
+
+# 桌面专属依赖（Android target 不编译）：全局快捷键。
+# 注意不能用 [target.'cfg(desktop)'.dependencies]——cargo 解析 target cfg 早于
+# tauri-build 注入的自定义 cfg，必须写标准 target_os 谓词
+[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+tauri-plugin-global-shortcut = "2"
+tauri-plugin-updater = "2"
+# 开机自启（2026-10-28 collector_3752e9c6）：登录项注册，enable/disable/isEnabled
+# 由前端经插件命令驱动（偏好存 localStorage，默认开启——见 web/src/lib/autostart.ts）
+tauri-plugin-autostart = "2"
+# read_clipboard_png：Rust 侧 PNG 编码（版本对齐 tauri image-png 传递依赖）
+image = { version = "0.25", default-features = false, features = ["png"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+# NSApp deactivate：从其他 app 唤起 quick 时，关闭 quick 后 app 退后台
+#（否则 macOS 把 key 转给主窗，等于"关 quick 却唤起主窗"）。版本对齐 tauri 传递依赖
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3.2", default-features = false, features = ["NSApplication", "NSWorkspace", "libc"] }
+
+# dev 只优化依赖、本 crate 保持 debug（编译快）：image/fdeflate 等无优化构建
+# 慢 5-8 倍（2026-10-03 实测 quick 自动粘贴 PNG 编码 540ms@dev vs ~150ms@release）
+[profile.dev.package."*"]
+opt-level = 2
+
+[target.'cfg(target_os = "windows")'.dependencies]
+windows-sys = { version = "0.60.2", features = ["Win32_System_Power", "Win32_System_SystemServices", "Win32_UI_WindowsAndMessaging"] }

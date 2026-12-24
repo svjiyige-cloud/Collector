@@ -1,0 +1,114 @@
+.collection-card {
+  border: 1px solid var(--edge, var(--border));
+  border-radius: 18px;
+  --tw-shadow: inset 0 1px var(--glint, #ffffff16), 0 1px 3px #00000012;
+}
+.collection-head, .card-kind {
+  display: flex;
+  align-items: center;
+}
+.collection-head { justify-content: space-between; margin-bottom: 4px; }
+.card-kind {
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 450;
+  color: var(--muted-foreground);
+}
+.card-more {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 28px;
+  margin-right: -5px;
+  color: var(--muted-foreground);
+  border-radius: 8px;
+}
+.card-more:hover { background: var(--muted); color: var(--foreground); }
+.collection-title {
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+  font-weight: 600;
+  letter-spacing: -.01em;
+}
+.collection-body > .text-sm { line-height: 1.6; overflow-wrap: anywhere; }
+.collection-body > .text-sm:empty, .collection-title:empty { display: none; }
+.collection-card .collection-body .tag-tone {
+  gap: 2px;
+  border-radius: 6px;
+  border: none;
+  background: var(--faint, var(--muted));
+  color: var(--muted-foreground);
+  padding-inline: 7px;
+  height: 22px;
+  max-width: 100%;
+}
+.collection-body .tag-tone::before { content: "#"; color: oklch(.65 .13 var(--tag-h)); }
+
+.collection-foot {
+  border-top: 1px solid color-mix(in srgb, var(--border) 80%, transparent);
+  margin-top: 7px;
+  padding-top: 10px;
+  min-height: 35px;
+  font-variant-numeric: tabular-nums;
+}
+.collection-card .collection-foot {
+  margin: 6px -16px -12px;
+  padding: 6px 10px 6px 16px;
+  min-height: 42px;
+  border-radius: 0 0 17px 17px;
+  background: linear-gradient(var(--land, transparent), transparent), #13152008;
+  border-top: 1px solid var(--edge, var(--border));
+  box-shadow: inset 0 1px var(--glint, transparent);
+}
+.collection-actions button {
+  padding: 6px;
+  color: var(--muted-foreground);
+  border-radius: 7px;
+}
+.collection-actions svg { width: 15px; height: 15px; stroke-width: 1.75; }
+.collection-actions button:hover { color: var(--primary); }
+.collection-actions button:has(.lucide-trash-2):hover { color: var(--destructive); }
+/* 收集箱、已发送、会话卡片共用底色反馈，选中和键盘焦点的 ring 独立保留。 */
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .card-hover { transition: background-color 140ms ease-out; }
+}
+@media (hover: hover) {
+  .card-hover:hover { background-color: color-mix(in srgb, var(--foreground) 4%, var(--card)); }
+}
+@media (pointer: coarse) {
+  .collection-actions button { padding: 7px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .masonry-ghost { display: none; }
+  .collector-workspace .animate-section-in { animation: none; }
+  .collector-workspace :is(.collection-card, .collection-actions, img) {
+    transition: none;
+  }
+}
+
+.item-action-menu {
+  min-width: 168px;
+  max-width: calc(100vw - 16px);
+  padding: 5px;
+  border-radius: 13px;
+  box-shadow: 0 8px 32px #0002, 0 1px 4px #0001, inset 0 1px #ffffff12;
+}
+.item-action-menu button {
+  min-height: 35px;
+  gap: 10px;
+  padding-inline: 10px;
+  border-radius: 8px;
+}
+.item-action-menu button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+.item-action-icon svg {
+  width: 16px;
+  height: 16px;
+  stroke-width: 1.75;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.item-action-menu button:is(:hover, :focus-visible) .item-action-icon { color: inherit; }

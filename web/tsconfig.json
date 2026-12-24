@@ -1,0 +1,32 @@
+{
+  "compilerOptions": {
+    "target": "es2023",
+    "module": "esnext",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "types": ["vite/client"],
+
+    /* Bundler mode */
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    "verbatimModuleSyntax": true,
+    "moduleDetection": "force",
+    "noEmit": true,
+
+    /* React JSX + @ alias（shadcn） */
+    "jsx": "react-jsx",
+    "paths": {
+      "@/*": ["./src/*"],
+      "@unified-service/ui/components/*": ["./vendor/ui/components/*"],
+      "@unified-service/ui/lib/*": ["./vendor/ui/lib/*"],
+      "@unified-service/ui/hooks/*": ["./vendor/ui/hooks/*"]
+    },
+
+    /* Linting */
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "erasableSyntaxOnly": true,
+    "noFallthroughCasesInSwitch": true,
+    "skipLibCheck": true
+  },
+  "include": ["src"]
+}

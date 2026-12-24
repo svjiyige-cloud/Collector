@@ -1,0 +1,59 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "全部窗口（main + quick 动态窗口）的默认能力。windows 必须显式通配 [\"*\"]：省略字段时解析出的命令窗口列表为空，任何窗口的 plugin 命令都会被静默拒绝（如主窗 show → 3s 兜底慢启动）；写实列表则动态创建的 quick 窗口自定义 command 被拒（invoke denied by system）",
+  "windows": [
+    "*"
+  ],
+  "permissions": [
+    "core:default",
+    "core:window:allow-show",
+    "core:window:allow-hide",
+    "core:window:allow-set-focus",
+    "core:window:allow-start-dragging",
+    "core:window:allow-set-size",
+    {
+      "identifier": "opener:allow-open-url",
+      "allow": [
+        {
+          "url": "https://*",
+          "app": true
+        },
+        {
+          "url": "http://*",
+          "app": true
+        },
+        {
+          "url": "mailto:*",
+          "app": true
+        },
+        {
+          "url": "tel:*",
+          "app": true
+        }
+      ]
+    },
+    "clipboard-manager:default",
+    "clipboard-manager:allow-read-image",
+    "clipboard-manager:allow-read-text",
+    "clipboard-manager:allow-write-image",
+    "fs:allow-cache-write-recursive",
+    "fs:allow-write-file",
+    "fs:allow-exists",
+    "fs:allow-download-write-recursive",
+    {
+      "identifier": "opener:allow-open-path",
+      "allow": [
+        { "path": "$CACHE/**" },
+        { "path": "$HOME/**" },
+        { "path": "/tmp/**" },
+        { "path": "/storage/emulated/0/Android/data/*/**" }
+      ]
+    },
+    {
+      "identifier": "opener:allow-reveal-item-in-dir",
+      "allow": [{ "path": "$CACHE/**" }, { "path": "$DOWNLOAD/**" }]
+    },
+    "notification:default"
+  ]
+}

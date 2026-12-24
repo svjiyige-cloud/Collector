@@ -1,0 +1,51 @@
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <!-- Base application theme.
+
+         windowIsTranslucent：快捷悬浮球唤起的「透明浮层式快捷输入」依赖窗口
+         透明（QuickAlias 入口透出原应用）。theme 只在窗口 attach 时解析——
+         温启动（进程活着、task 复用）时 alias 的独立主题不生效，窗口维持
+         首建（launcher 入口）时的样子，所以主主题本身必须 translucent。
+         正常使用无感：前端 body 不透明（bg-background），视觉与全屏一致；
+         冷启动从「白屏一闪」变为「透出桌面一瞬」。WebView 白底由
+         MainActivity.onWebViewCreate 单独置透明（wry 仅在 window transparent
+         时才自设，不动 tauri.conf.json 以免殃及桌面端）。 -->
+    <style name="Theme.unified_collector_desktop" parent="Theme.MaterialComponents.DayNight.NoActionBar">
+        <!-- 文本选择水滴手柄灰色（2026-10-25 用户定规「移动端所有水滴手柄
+             都是灰色的」）：WebView 的 selection handle/caret 拖拽条颜色继承
+             宿主主题 colorControlActivated——Material 默认紫色与黑白极简冲
+             突；灰不分昼夜双态同值。 -->
+        <item name="colorControlActivated">@android:color/darker_gray</item>
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:backgroundDimEnabled">false</item>
+        <!-- 状态栏图标外观（2026-10-12 修「暗色模式下状态栏文本被覆盖成暗色」）：
+             浅色 = 深图标（true）；night 版本 false = 亮图标。enableEdgeToEdge
+             与 MainActivity.applyStatusBarAppearance 双路显式设置压过 ROM 怪癖。 -->
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+
+    <!-- 悬浮球快捷浮层入口（activity-alias QuickAlias）专用：系统栏透明 +
+         空窗口动画（唤起/收起不得有「切换应用」的过渡感；温启动下窗口
+         theme 以首建为准，代码侧 overridePendingTransition 保底）。 -->
+    <style name="Theme.Collector.Quick" parent="Theme.unified_collector_desktop">
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowAnimationStyle">@style/Collector.QuickAnim</item>
+    </style>
+
+    <!-- 全零：activity/task 开合动画一律无（QuickAlias 的即时浮层观感） -->
+    <style name="Collector.QuickAnim" parent="@android:style/Animation.Activity">
+        <item name="android:activityOpenEnterAnimation">@anim/collector_none</item>
+        <item name="android:activityOpenExitAnimation">@anim/collector_none</item>
+        <item name="android:activityCloseEnterAnimation">@anim/collector_none</item>
+        <item name="android:activityCloseExitAnimation">@anim/collector_none</item>
+        <item name="android:taskOpenEnterAnimation">@anim/collector_none</item>
+        <item name="android:taskOpenExitAnimation">@anim/collector_none</item>
+        <item name="android:taskCloseEnterAnimation">@anim/collector_none</item>
+        <item name="android:taskCloseExitAnimation">@anim/collector_none</item>
+        <item name="android:taskToFrontEnterAnimation">@anim/collector_none</item>
+        <item name="android:taskToFrontExitAnimation">@anim/collector_none</item>
+        <item name="android:taskToBackEnterAnimation">@anim/collector_none</item>
+        <item name="android:taskToBackExitAnimation">@anim/collector_none</item>
+    </style>
+</resources>

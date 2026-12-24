@@ -1,0 +1,68 @@
+/* 语音聆听态视觉（从 index.css 拆出——行数守卫，2026-10-23；内容原样）：
+ * quick 语音转写期的 caret 隐藏与渐变波浪动画。 */
+
+/* 聆听期隐藏编辑器 caret（quick 语音，2026-10-08 用户定案方案 B）：WebKit
+   的 caret 重绘滞后于 DOM 文本更新，逐字流入的相位差可感——藏掉 caret，
+   纯文字流动，说完恢复（selection 恒在末尾 + focus end 兜底） */
+.voice-caret-off .ProseMirror {
+	caret-color: transparent;
+}
+
+/* 聆听态渐变波浪（voice-wave.tsx）：动画挂外层 HTML span 的 transform
+   （合成器驱动零主线程 paint——SVG path 的 transform 动画在 WebKit 主线程
+   逐帧重绘，转写全程持续 paint 挤占文字/光标渲染，2026-10-08 桌面实锤）；
+   translateX(-50%) = span（w-200% 双波形副本）自身宽一半 = 4 个波周期 =
+   1 个渐变 reflect 周期，循环无缝 */
+@keyframes voice-wave {
+	to {
+		transform: translateX(-50%);
+	}
+}
+.voice-wave-t {
+	animation: voice-wave 3s linear infinite;
+	will-change: transform;
+}
+
+@keyframes voice-leave {
+	to { opacity: 0; transform: translateY(5px); }
+}
+.voice-leave {
+	animation: voice-leave 160ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+@media (prefers-reduced-motion: reduce) {
+	.voice-wave-t, .voice-leave { animation: none; }
+	.voice-leave { opacity: 0; }
+}
+
+.recorder-accent, .recorder-levels {
+  color: #b4532e;
+}
+.dark :is(.recorder-accent, .recorder-levels) {
+  color: #eb9973;
+}
+.recorder-header {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 18px;
+  font-size: 14px;
+}
+.recorder-levels {
+  grid-column: 1 / -1;
+  height: 58px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.recorder-levels i {
+  background: currentColor;
+  width: min(1.1%, 5px);
+  height: 100%;
+  border-radius: 999px;
+  transform: scaleY(.09);
+  transition: transform 95ms linear;
+}
+.recorder-compact .recorder-levels { height: 32px; }
+@media (prefers-reduced-motion: reduce) {
+  .recorder-levels { display: none; }
+}

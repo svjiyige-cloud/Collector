@@ -1,0 +1,169 @@
+/* 编辑器待办列表（2026-10-17 用户需求「列表条目右键转待办 + 卡片打钩」）：
+   @tiptap/extension-list 的 TaskItem——renderHTML 输出 li[data-type]，但
+   NodeView（编辑态实际走的）手动建 li **不带 data-type**（实锤 data-checked
+   有 data-type 无），选择器必须锚 ul[data-type=taskList] 父级。
+   checkbox 用 appearance-none 自绘 shadcn 同款视觉（用户点名「用 shadcn 的
+   checkbox」——原生的 accent-color 被嫌难看）；checked 划线降档。三编辑器
+   （MdEditor/quick/quick-sheet）共用。
+   布局 = inline 流（2026-10-18 用户两轮定案「复制按钮紧跟文本尾部，不要
+   放到最右侧」）：li block + label/div/p inline 化——文本真实折行，按钮
+   inline 跟在最后一个字符后（flex 布局下 div 是 flex item、其宽由最长行
+   决定，按钮永远贴 li 右边缘——首版被否的形态）。checkbox 与复制按钮的
+   对齐走 vertical-align 手调。嵌套 taskList 恢复 block（inline 流被打断
+   也比布局乱强，见下） */
+ul[data-type="taskList"] {
+	list-style: none;
+	padding-left: 0.375rem;
+}
+ul[data-type="taskList"] ul[data-type="taskList"] {
+	padding-left: 1.1rem;
+	/* 父项 div 已 inline 化，嵌套列表恢复块级自占一行 */
+	display: block;
+	margin-top: 0.25rem;
+}
+ul[data-type="taskList"] > li,
+li[data-type="taskItem"] {
+	display: block;
+	/* 悬挂缩进（2026-10-18 用户定案「换行文本与第一行文本平齐，不回
+	   checkbox 下方」）：inline 流换行起点默认回到 li 内容左缘 = 与
+	   checkbox 平齐；padding 撑出缩进量（checkbox 1rem + 间距 0.5rem），
+	   label 用负 margin 拉回——首行不受影响，第二行起从缩进位开始 */
+	padding-left: 1.5rem;
+}
+/* 行间距（2026-10-17 用户反馈「稍微加点间距，有点紧」）：待办项之间的
+   垂直呼吸 */
+ul[data-type="taskList"] > li + li,
+li[data-type="taskItem"] + li[data-type="taskItem"] {
+	margin-top: 0.4rem;
+}
+ul[data-type="taskList"] > li > label,
+li[data-type="taskItem"] > label {
+	display: inline-flex;
+	/* 与第一行文本垂直居中（2026-10-18 用户实锤「文本往下移了」——首版
+	   0.15em 让 checkbox 高出文本中心 4.6px，实测反推 -0.18em 归零；
+	   inline-flex 无文本 baseline 取盒下缘，勿凭直觉写正值） */
+	vertical-align: -0.18em;
+	/* 拉回悬挂缩进（见 li padding-left 注释）：checkbox 回到 ul 内容左缘，
+	   首行文本从缩进位起 */
+	margin-left: -1.5rem;
+	margin-right: 0.5rem;
+	line-height: 1;
+	user-select: none;
+}
+/* 内容容器与段落 inline 化（inline 流的核心）：待办项内容是 paragraph+，
+   多段落粘连无分隔（Enter 走 splitListItem 拆新项，多 p 仅粘贴场景出现，
+   可接受） */
+ul[data-type="taskList"] > li > div,
+li[data-type="taskItem"] > div {
+	display: inline;
+}
+ul[data-type="taskList"] > li > div > p,
+li[data-type="taskItem"] > div > p {
+	display: inline;
+	margin: 0;
+}
+ul[data-type="taskList"] > li > label input[type="checkbox"],
+li[data-type="taskItem"] > label input[type="checkbox"] {
+	appearance: none;
+	width: 1rem;
+	height: 1rem;
+	flex-shrink: 0;
+	border-radius: 5px;
+	border: 1px solid transparent;
+	background-color: color-mix(in oklab, var(--input) 90%, transparent);
+	cursor: pointer;
+	display: inline-block;
+	position: relative;
+	transition:
+		background-color 0.15s,
+		border-color 0.15s;
+}
+ul[data-type="taskList"] > li > label input[type="checkbox"]:checked,
+li[data-type="taskItem"] > label input[type="checkbox"]:checked {
+	border-color: var(--primary);
+	background-color: var(--primary);
+}
+/* 勾色跟主题（2026-10-18 用户实锤「编辑弹窗的勾是白色的、和卡片不一致」）：
+   data URI 里用不了 CSS 变量——SVG 退为 mask 形状（stroke 颜色无关，
+   显形的是 alpha），颜色由 background-color 出，对齐 ui Checkbox 的
+   primary-foreground 口径（深色模式黑勾、浅色近白勾）；旧版硬编码
+   white 在深色模式 = 白底白勾 */
+ul[data-type="taskList"] > li > label input[type="checkbox"]:checked::after,
+li[data-type="taskItem"] > label input[type="checkbox"]:checked::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	background-color: var(--primary-foreground);
+	-webkit-mask: no-repeat center / 75%
+		url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'><path d='M20 6 9 17l-5-5'/></svg>");
+	mask: no-repeat center / 75%
+		url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'><path d='M20 6 9 17l-5-5'/></svg>");
+}
+ul[data-type="taskList"] > li[data-checked="true"] > div,
+ul[data-type="taskList"] > li[data-checked="true"] > div > p,
+li[data-type="taskItem"][data-checked="true"] > div,
+li[data-type="taskItem"][data-checked="true"] > div > p {
+	/* p 显式画线（inline 化后 div 的 decoration 视觉传播不再可靠） */
+	text-decoration: line-through;
+	opacity: 0.55;
+}
+
+/* 待办项单条复制按钮（2026-10-18 用户需求「编辑弹窗待办条目右侧加复制
+   按钮」）：TaskItemCopy 的 NodeView 追加（lib/task-item-ext.ts），交互
+   对齐卡片单条复制——指针端 hover 行浮现、触屏常显（opacity 控制显隐，
+   常渲染保行高）。inline 流成员（2026-10-18 终版：紧跟文本尾部而非贴
+   最右侧）——inline-flex 参与 div 的文本折行，自然贴最后一个字符后；
+   尾行恰好放不下时会折到下一行行首（低概率，可接受）；vertical-align
+   负值下沉贴文本 baseline（inline-flex 无文本 baseline 取下缘） */
+ul[data-type="taskList"] > li > button.task-copy,
+li[data-type="taskItem"] > button.task-copy {
+	display: inline-flex;
+	/* 与所在行文本垂直居中（2026-10-18 用户实锤「复制按钮偏下」——首版
+	   -0.3em 沉到文本中心下 3.7px，实测反推归零） */
+	vertical-align: -0.05em;
+	margin-left: 0.15rem;
+	padding: 0.25rem;
+	border: none;
+	border-radius: 0.375rem;
+	background: transparent;
+	color: color-mix(in oklab, var(--muted-foreground) 55%, transparent);
+	cursor: pointer;
+	line-height: 0;
+	opacity: 0;
+	transition:
+		opacity 0.15s,
+		color 0.15s,
+		background-color 0.15s;
+}
+button.task-copy svg {
+	display: block;
+	width: 0.75rem;
+	height: 0.75rem;
+}
+/* hover 显示带 mouse-live 门控（lib/task-item-ext.ts onCreate 打的开关）：
+   输入中（keydown/input 后）不显示，鼠标动过（mousemove 后）才允许
+   :hover 亮起——「开始移动鼠标的时候，才启动 hover 显示」 */
+.ProseMirror.mouse-live ul[data-type="taskList"] > li:hover > button.task-copy {
+	opacity: 1;
+}
+ul[data-type="taskList"] > li > button.task-copy:hover {
+	background-color: var(--muted);
+	color: var(--foreground);
+}
+/* 复制成功反馈：绿勾（对齐 CopyButton 的 emerald 口径） */
+button.task-copy.copied {
+	color: #059669;
+}
+.dark button.task-copy.copied {
+	color: #34d399;
+}
+/* 触屏硬兜底（2026-10-18 用户定案「移动端编辑框不要复制按钮」）：JS 层
+   isTouch 不挂载是第一道门（lib/task-item-ext.ts），这里是渲染层第二道——
+   媒体查询由 WebView 实时评估，即便个别设备 matchMedia 求值时机/结果
+   穿透 JS 门控（触屏 tap 会合成 mousemove+hover 粘滞把按钮点亮），
+   display:none 也保证不可见不可点 */
+@media (hover: none) {
+	button.task-copy {
+		display: none !important;
+	}
+}

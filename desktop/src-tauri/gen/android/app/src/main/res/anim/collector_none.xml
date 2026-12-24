@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 空动画（0 时长）：QuickAlias 唤起/收起不产生「切换应用」的视觉过渡 -->
+<set xmlns:android="http://schemas.android.com/apk/res/android" />

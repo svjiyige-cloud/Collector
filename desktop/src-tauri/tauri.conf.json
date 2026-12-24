@@ -1,0 +1,67 @@
+{
+	"$schema": "https://schema.tauri.app/config/2",
+	"productName": "Collector",
+	"version": "0.29.81",
+	"identifier": "pro.instantdb.collector",
+	"build": {
+		"beforeDevCommand": "pnpm --filter web exec vite --port 5174 --strictPort",
+		"devUrl": "http://localhost:5174",
+		"beforeBuildCommand": "pnpm --filter web build",
+		"frontendDist": "../../web/dist"
+	},
+	"app": {
+		"macOSPrivateApi": true,
+		"windows": [
+			{
+				"title": "Collector",
+				"titleBarStyle": "Overlay",
+				"hiddenTitle": true,
+				"trafficLightPosition": {
+					"x": 18,
+					"y": 30
+				},
+				"width": 1100,
+				"height": 760,
+				"minWidth": 720,
+				"minHeight": 480,
+				"visible": false,
+				"dragDropEnabled": false
+			}
+		],
+		"security": {
+			"csp": null
+		}
+	},
+	"bundle": {
+		"active": true,
+		"targets": "all",
+		"icon": [
+			"icons/icon.png",
+			"icons/icon.icns",
+			"icons/icon.ico"
+		],
+		"createUpdaterArtifacts": true,
+		"android": {
+			"autoIncrementVersionCode": true
+		},
+		"windows": {
+			"webviewInstallMode": {
+				"type": "embedBootstrapper"
+			},
+			"nsis": {
+				"installMode": "currentUser",
+				"installerIcon": "icons/icon.ico",
+				"uninstallerIcon": "icons/icon.ico"
+			}
+		}
+	},
+	"plugins": {
+		"updater": {
+			"pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IENDMEJFRjgwNUY1NDkwRTQKUldUa2tGUmZnTzhMek9iOXNlQmRQQnA1NC9ibld2T1hRM3hDSE9LeEJlVEJYdVIzU01mUExVYTYK",
+			"endpoints": [
+				"https://gw.instantdb.pro/api/latest",
+				"https://47.103.138.66:8443/api/latest"
+			]
+		}
+	}
+}

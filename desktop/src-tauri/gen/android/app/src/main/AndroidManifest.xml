@@ -1,0 +1,152 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <!-- 快捷悬浮球（在任何应用之上的常驻入口）+ 系统截图检测 -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <uses-permission
+        android:name="android.permission.READ_EXTERNAL_STORAGE"
+        android:maxSdkVersion="32" />
+
+    <!-- 应用内更新（2026-09-27 真机实锤缺此声明：Android 8+ 从 app 内
+         FileProvider URI 拉安装器被系统静默拒绝——下载完成后什么都不发生，
+         前端永远「安装中」） -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
+    <!-- 语音快录（2026-10-07 豆包流式 ASR）：WebView getUserMedia 采麦——
+         wry RustWebChromeClient.onPermissionRequest 已处理运行时弹窗，这里
+         只需声明（MODIFY_AUDIO_SETTINGS 同为 wry 音频请求链的要求） -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <!-- navigator.vibrate 整机震动（2026-10-07 真机实锤「长按 FAB 没有震动
+         感」：WebView 的 vibrate API 需要此声明，缺了被静默忽略——此前所有
+         触觉反馈从未生效过） -->
+    <uses-permission android:name="android.permission.VIBRATE" />
+
+    <!-- AndroidTV support -->
+    <uses-feature android:name="android.software.leanback" android:required="false" />
+
+    <application
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:theme="@style/Theme.unified_collector_desktop"
+        android:usesCleartextTraffic="${usesCleartextTraffic}">
+        <activity
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode"
+            android:launchMode="singleTask"
+            android:label="@string/main_activity_title"
+            android:name=".MainActivity"
+            android:exported="true"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <!-- AndroidTV support -->
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- 「打开方式 / 分享」传入文件中转（2026-10-27 collector_626b6070）：
+             透明主题零 task 切换感，onCreate 同步复制到 cache 后立即 finish，
+             恒唤主窗自动开快录 sheet（2026-10-28 collector_26989af6 浮层直弹
+             形态退役——真机插入静默丢 + 无限重弹）。详见 ShareRelayActivity.kt
+             头注释。 -->
+        <activity
+            android:name=".ShareRelayActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="*/*" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="*/*" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" />
+                <data android:mimeType="*/*" />
+            </intent-filter>
+            <!-- 无 type 的 content VIEW（文件管理器对无扩展名/未知类型文件
+                 的「打开方式」不发 mime）——scheme-only filter 兜住，同一
+                 activity 多 filter 匹配不会重复列出入口 -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" />
+            </intent-filter>
+        </activity>
+
+        <!-- 应用内更新唤安装器：APK 在 app 私有 cache（其他应用不可读），
+             经 FileProvider 授权 content URI 给系统安装器（opener 插件
+             mobile 的 open_path 有 payload bug，绕开走文件 IPC + 本 provider） -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/collector_file_paths" />
+        </provider>
+
+        <!-- 快捷悬浮球前台 Service：悬浮球窗口 + 系统截图检测（MediaStore）。
+             targetSdk 34+ 前台服务必须声明 type（无 type 会崩），悬浮球属
+             specialUse；Service 状态以 cacheDir/ball.flag 文件为准（START_STICKY
+             重启后重读，不依赖内存）。
+             独立进程 :ball（2026-10-29 耗电第二刀 collector_e1d65773，接
+             collector_79b5369b 的 :notice）：前台服务钉在主进程会把主 WebView
+             全套 JS（WS 长连接/20s 看门狗/30s remind tick/120s 心跳/快照防抖）
+             一起钉成不可冻结——「允许后台」开着就全天候跑。拆进程后主进程
+             回退 cached 可冻结，本进程只承载球窗口 + 浮层 WebView。前台态改
+             读 FG_HEARTBEAT 文件心跳（AppForeground 内存标志跨进程读不到）。
+             ⚠️ 本进程的 QuickPanel WebView 必须 setDataDirectorySuffix 隔离
+             数据目录，否则与主进程 WebView 同目录会抛 RuntimeException。 -->
+        <service
+            android:name=".FloatingBallService"
+            android:process=":ball"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="floating quick capture launcher" />
+        </service>
+        <!-- 常驻通知监听（2026-10-29 锁屏收不到根治）：Kotlin 原生轮询，
+             WebView 冻结不影响。
+             独立进程 :notice（同日耗电整改 collector_79b5369b「耗电量有点大」）：
+             前台服务钉在主进程会把 WebView 全套 JS（WS/看门狗/各定时器）一起
+             钉成不可冻结 → 用户开「允许后台」后全天候跑 = 耗电大头。拆进程后
+             主进程回退 cached 可冻结（beta.66 前的水位），本进程只剩轻轮询；
+             前台让位改 FG_HEARTBEAT 文件心跳（AppForeground 内存标志跨进程
+             读不到，见 IpcFlags）。 -->
+        <service
+            android:name=".NoticeWatchService"
+            android:process=":notice"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="background realtime notice polling" />
+        </service>
+
+        <provider
+          android:name="androidx.core.content.FileProvider"
+          android:authorities="${applicationId}.fileprovider"
+          android:exported="false"
+          android:grantUriPermissions="true">
+          <meta-data
+            android:name="android.support.FILE_PROVIDER_PATHS"
+            android:resource="@xml/file_paths" />
+        </provider>
+    </application>
+</manifest>

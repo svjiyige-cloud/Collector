@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- FileProvider 路径白名单：应用内更新的 APK 落两个 cache 目录
+     （Rust cache_dir 与 Kotlin externalCacheDir 的两端错位见 IpcFlags.kt），
+     都放行——更新器写的哪个都能被安装器读到。 -->
+<paths>
+    <cache-path name="cache" path="." />
+    <external-cache-path name="ext_cache" path="." />
+</paths>

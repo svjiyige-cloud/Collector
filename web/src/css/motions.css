@@ -1,0 +1,282 @@
+/** 出现/消失动画工具（2026-10-29 collector_70f721df 用户定案「以后都要
+ * 动画化」）：条件渲染的瞬时 mount/unmount 是「突兀」的根源——配套
+ * lib/enter-exit.ts 的 useExitKeep（延迟卸载）使用；曲线统一
+ * cubic-bezier(0.22, 1, 0.36, 1)（与瀑布流 FLIP_EASE 同款）。新增动画
+ * 优先复用这里的类/模式，别在组件里散写 keyframes。 */
+/* 横幅进出场（NoticeBanner/RemindBanner/AskBanner/收件横幅，
+   都是 mx-auto mb-6 w-fit 胶囊形态）：进场自顶轻落 + 高度/下边距展开；
+   退场淡出 + 高度/边距/内边距全收（下方内容平滑合缝，不留残线）。
+   max-height 常态挂 8rem（覆盖最高横幅两行形态）——退场
+   transition 需要有限起点；!important 压过 Tailwind utility 的同名属性 */
+.banner-enter {
+	max-height: 8rem;
+	overflow: hidden;
+	animation: banner-in 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes banner-in {
+	from {
+		opacity: 0;
+		transform: translateY(-6px);
+		max-height: 0;
+		margin-bottom: 0;
+	}
+}
+.banner-leave {
+	max-height: 0 !important;
+	margin-bottom: 0 !important;
+	padding-top: 0 !important;
+	padding-bottom: 0 !important;
+	border-top-width: 0 !important;
+	border-bottom-width: 0 !important;
+	opacity: 0;
+	transform: translateY(-6px);
+	overflow: hidden;
+	pointer-events: none;
+	transition:
+		opacity 240ms cubic-bezier(0.22, 1, 0.36, 1),
+		transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
+		max-height 240ms cubic-bezier(0.22, 1, 0.36, 1),
+		margin-bottom 240ms cubic-bezier(0.22, 1, 0.36, 1),
+		padding 240ms cubic-bezier(0.22, 1, 0.36, 1),
+		border-width 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* 瀑布流退出幽灵（Masonry）：被移除卡片在原位渐隐（absolute 定位不占
+   布局，其余卡 FLIP 补位与渐隐节奏匹配）；列表项就地收拢（通知中心
+   「知道了」）不在此定义——grid wrapper 上用 Tailwind 任意值类
+   transition-[grid-template-rows,opacity,margin-bottom]（「查看原文
+   就地展开」同款先例） */
+@keyframes card-ghost-out {
+	to {
+		opacity: 0;
+		transform: scale(0.98);
+	}
+}
+.masonry-ghost {
+	pointer-events: none;
+	z-index: 1;
+	animation: card-ghost-out 240ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* 分组内容展开进场（已处理/待阅分组、日期组、已读通知回看）：两拍挂载后
+   内容轻落淡入 */
+@keyframes section-in {
+	from {
+		opacity: 0;
+		transform: translateY(6px);
+	}
+}
+.animate-section-in {
+	animation: section-in 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* 视频全屏播放层进场（md-link MdVideoViewerHost，2026-11-14）：轻放大
+   淡入（与 lightbox 图片放大同观感家族）；退场走 opacity transition */
+@keyframes video-layer-in {
+	from {
+		opacity: 0;
+		transform: scale(0.97);
+	}
+}
+
+/* 待办浮窗缩球进场（todo-float 球形态，2026-11-20）：小球轻弹入场。
+   原生窗口 resize 无法补间（逐帧 setSize 跨 IPC 会冻结 WKWebView 渲染），
+   「缩成球」的动效落在内容层补足观感；球退场即窗口被 Rust 直接展开，
+   由面板侧 animate-section-in 接棒 */
+@keyframes ball-pop-in {
+	from {
+		opacity: 0;
+		transform: scale(0.6);
+	}
+}
+.ball-pop {
+	animation: ball-pop-in 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.video-layer-in {
+	animation: video-layer-in 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* 浮钮进出场（跳回原位 pill）：fixed 元素无布局影响，只做淡出 + 轻落 */
+@keyframes pill-in {
+	from {
+		opacity: 0;
+		transform: translateY(8px) scale(0.96);
+	}
+}
+.animate-pill-in {
+	animation: pill-in 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.pill-leave {
+	opacity: 0;
+	transform: translateY(8px) scale(0.96);
+	pointer-events: none;
+	transition:
+		opacity 200ms cubic-bezier(0.22, 1, 0.36, 1),
+		transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* 行展开进场（quick 窗切换行等「grid-rows 收拢容器」的进场半边）：高度
+   从 0fr 展开 + 淡入（退场半边由同容器的 grid-rows 1fr→0fr transition
+   收拢——出现/消失两个方向都不瞬时） */
+@keyframes row-expand-in {
+	from {
+		grid-template-rows: 0fr;
+		opacity: 0;
+	}
+}
+.row-expand-in {
+	animation: row-expand-in 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* 全局 toast 浮窗条目（toast-float，2026-11-07 collector_b5fe21d1）：黑底
+   白字通知条从右侧轻落淡入；退场淡出右移，外层 grid-rows 收拢容器随高度
+   收拢（见 toast-float.tsx 的 wrapper）。 */
+@keyframes toast-item-in {
+	from {
+		opacity: 0;
+		transform: translateX(14px) scale(0.97);
+	}
+}
+.toast-item-in {
+	animation: toast-item-in 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.toast-item-out {
+	opacity: 0;
+	transform: translateX(10px);
+	transition:
+		opacity 180ms cubic-bezier(0.4, 0, 1, 1),
+		transform 180ms cubic-bezier(0.4, 0, 1, 1);
+}
+/* 条目收拢容器：退场时高度 1fr→0fr（呼吸位在组件裁剪层上） */
+.toast-collapse {
+	display: grid;
+	grid-template-rows: 1fr;
+	transition: grid-template-rows 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.toast-collapse[data-out="true"] {
+	grid-template-rows: 0fr;
+}
+
+/* DOM 菜单（actions.ts showItemMenuAt）进出场（2026-11-14 collector_7f4a1819
+   发项目搜索菜单起动画化）：进场轻落淡入；退场淡出轻缩（closeItemMenu 的
+   动画路径挂 menu-out 后延迟移除 DOM）；「更多」折叠区 = grid-rows 收拢
+   （toast-collapse 同模式，展开方向由 data-open 切换）。 */
+@keyframes menu-in {
+	from {
+		opacity: 0;
+		transform: translateY(4px) scale(0.98);
+	}
+}
+.menu-in {
+	animation: menu-in 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.menu-out {
+	opacity: 0;
+	transform: translateY(2px) scale(0.98);
+	pointer-events: none;
+	transition:
+		opacity 150ms cubic-bezier(0.4, 0, 1, 1),
+		transform 150ms cubic-bezier(0.4, 0, 1, 1);
+}
+.menu-fold {
+	display: grid;
+	grid-template-rows: 0fr;
+	transition: grid-template-rows 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.menu-fold[data-open="true"] {
+	grid-template-rows: 1fr;
+}
+
+/* 卡片「稍后」徽标进出场（2026-11-26 collector_a14db82e，components/
+   defer-badge）：标签行 flex-wrap 里的行内药丸——横向收拢（grid-template-
+   columns 1fr↔0fr 可插值）+ 淡入淡出。外层负 margin（-6px = 行内 gap-1.5）
+   抵掉两侧间距：收拢后不占位，行内其余徽标无跳变。药丸边框是 border
+   （border box 内侧）、无阴影，裁剪层（内层 min-w-0 overflow-hidden）贴齐
+   不吃两侧——不需要 outset ring 那套呼吸位。进场只在「卡片挂好之后才标
+   上」时播（item-card 的 deferEnter），列表首帧不播。 */
+@keyframes defer-pill-in {
+	from {
+		grid-template-columns: 0fr;
+		margin-inline: -6px;
+		opacity: 0;
+	}
+}
+.defer-pill-wrap {
+	display: grid;
+	grid-template-columns: 1fr;
+}
+.defer-pill-in {
+	animation: defer-pill-in 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes defer-pill-out {
+	to {
+		grid-template-columns: 0fr;
+		margin-inline: -6px;
+		opacity: 0;
+	}
+}
+.defer-pill-out {
+	animation: defer-pill-out 220ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+	pointer-events: none;
+}
+
+/* 标签行随「稍后」徽标独自出现/消失（同一轮，DeferRow 套壳）：卡片是 flex
+   列（gap-2 = 8px），标签行是直接子元素——grid-rows 1fr↔0fr 真插值收拢
+   高度，margin-top 0↔-8px 抵掉列 gap（收拢后下方内容无跳变）。两个方向
+   都是挂载即播的 keyframes：套壳那一帧就是动画起点 */
+@keyframes defer-row-in {
+	from {
+		grid-template-rows: 0fr;
+		margin-top: -8px;
+		opacity: 0;
+	}
+}
+.defer-row {
+	display: grid;
+	grid-template-rows: 1fr;
+}
+.defer-row-in {
+	animation: defer-row-in 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes defer-row-out {
+	to {
+		grid-template-rows: 0fr;
+		margin-top: -8px;
+		opacity: 0;
+	}
+}
+.defer-row-out {
+	animation: defer-row-out 220ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+	pointer-events: none;
+}
+
+/* 系统级减弱动效偏好：进场动画直落终态；退场收拢缩到瞬时（保留高度归零
+   避免下方内容跳变，但不播位移/淡出） */
+@media (prefers-reduced-motion: reduce) {
+	.banner-enter,
+	.animate-section-in,
+	.animate-pill-in,
+	.masonry-ghost,
+	.row-expand-in,
+	.toast-item-in,
+	.menu-in,
+	.ball-pop,
+	.defer-pill-in,
+	.defer-row-in {
+		animation: none;
+	}
+	.banner-leave,
+	.pill-leave,
+	.toast-item-out,
+	.toast-collapse,
+	.menu-out,
+	.menu-fold {
+		transition-duration: 0.01ms;
+	}
+	/* 「稍后」徽标/标签行退场是 keyframes（非 transition）：缩到瞬时，保留
+	   forwards 终态（高度/宽度归零）避免下方内容跳变 */
+	.defer-pill-out,
+	.defer-row-out {
+		animation-duration: 0.01ms;
+	}
+}

@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <!-- user-scalable=no + maximum-scale=1（2026-10-29 collector_4ee4335c「移动端禁用
+         双指缩放」）：app 形态不做页面缩放。Android WebView 原生侧另有硬闸（MainActivity
+         builtInZoomControls=false，防系统「强制缩放」无障碍无视 meta）；iOS Safari
+         （iOS 10+）无视 user-scalable=no，由下方内联 touch-action 兜住 -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <!-- 同上：touch-action 只许平移即禁 pinch/双击缩放。落 html 而非 #app 是因为
+         Dialog/Sheet 等 portal 挂 body 直下，手势交集链上要有 html 才全覆盖。
+         放这里而非 index.css：该文件 550 行顶格，且本规则与 viewport meta 同属
+         视口缩放策略，相邻声明一眼可读 -->
+    <style>
+      html { touch-action: pan-x pan-y; }
+    </style>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <!-- 字体非阻塞加载（media 切换技巧）：Android（国内无 Google 服务）连不上
+         fonts.googleapis.com 时不再白屏等到超时，直接用系统字体栈；字体到达后 swap -->
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap"
+      rel="stylesheet"
+      media="print"
+      onload="this.media='all'"
+    />
+    <script>
+      // 与 vendor ThemeInitScript 等价的阻塞初始化（手动偏好 + 跟随系统）：
+      // 在 React 挂载前定好 dark class 与根底色，消除 WebView 首帧白→深闪烁。
+      // 偏好读取顺序：sessionStorage "theme"（vendor 协议，本窗会话内覆盖）→
+      // localStorage "collector:theme"（跨窗口偏好，light/dark/system）→ 跟随系统。
+      // sessionStorage 是 per-window 的：桌面主窗设置的偏好要被 quick 小窗（独立
+      // WebView）看到，必须落在 localStorage；storage 事件跨同 origin 窗口广播，
+      // 常驻待命的 quick 因此能即时跟随主窗切换。
+      // 快捷输入小窗（#/quick）、待办浮窗（#/todo-float，2026-10-19）与
+      // Agent 回答浮窗（#/agent-float，2026-11-04）例外：
+      // 透明窗口圆角卡片，背景必须保持透明。
+      // Android app 同款约束：Activity 窗口是 translucent（悬浮球唤起的快捷
+      // 浮层要透出原应用）——html 底色保持透明；但 body 不能在这里一并置透
+      //（正常使用的主体背景靠 body 的 bg-background），快捷浮层模式的 body
+      // 透明由 React 加 html.quick-overlay class 运行时控制（见 index.css）。
+      (function () {
+        try {
+          var androidApp =
+            /android/i.test(navigator.userAgent) && "__TAURI_INTERNALS__" in window;
+          // 悬浮球系统浮层入口（Service WebView，无 tauri internals）：靠 hash 识别
+          var overlayEntry =
+            /android/i.test(navigator.userAgent) &&
+            location.hash.indexOf("#/overlay") === 0;
+          var quick =
+            location.hash.indexOf("#/quick") === 0 ||
+            location.hash.indexOf("#/todo-float") === 0 ||
+            location.hash.indexOf("#/agent-float") === 0 ||
+            location.hash.indexOf("#/toast-float") === 0;
+          var readPref = function () {
+            // 手动偏好只认 sessionStorage（本窗口会话内有效，重启自动消失
+            // ——用户定：重启回跟随系统）。localStorage 的 collector:theme
+            // 仅作运行期跨窗口广播总线（storage 事件），启动即清不作初始值
+            var v = sessionStorage.getItem("theme");
+            return v === "dark" || v === "light" ? v : null;
+          };
+          try { localStorage.removeItem("collector:theme"); } catch (e) {}
+          // 系统深浅的权威源：Android 壳的 __collectorSystemTheme 桥（原生
+          // resources.configuration.uiMode，随窗口事件推送，见
+          // MainActivity.pushSystemTheme）。WebView 的 prefers-color-scheme
+          // 冻结在 WebView 创建时刻——主窗 Activity 声明 uiMode 进
+          // configChanges 不重建、WebView 又跨前后台常驻，系统深浅切过后
+          // 页面停在旧主题直到进程重启（2026-11-12 collector_e26f198f
+          // 「系统暗色，Collector 还是浅色」；浮层同款病已由 QuickPanel
+          // 原生推 dark class 根治，2026-11-04 collector_94974325）。
+          // 无桥环境（web/桌面）照旧走 matchMedia。
+          var sysDark = function () {
+            try {
+              var b = window.__collectorSystemTheme;
+              if (b && typeof b.isDark === "function") return !!b.isDark();
+            } catch (e) {}
+            return matchMedia("(prefers-color-scheme: dark)").matches;
+          };
+          var dark = function (pref) {
+            return pref === "dark" ? true : pref === "light" ? false : sysDark();
+          };
+          var el = document.documentElement;
+          el.classList.toggle("dark", dark(readPref()));
+          var s = document.createElement("style");
+          var syncBg = function (d) {
+            s.textContent = quick
+              ? "html,body{background:transparent!important}"
+              : "html{background:" +
+                (androidApp || overlayEntry ? "transparent" : d ? "#17181a" : "#eff0f2") +
+                "}";
+          };
+          syncBg(el.classList.contains("dark"));
+          document.head.appendChild(s);
+          // 无手动偏好时跟随系统变化（quick 同样切换 dark class——它是常驻待命
+          // 窗口，系统深浅切换也要跟上，只有背景样式保持透明不动）
+          matchMedia("(prefers-color-scheme: dark)").addEventListener("change", function (e) {
+            if (readPref()) return;
+            var d = sysDark();
+            el.classList.toggle("dark", d);
+            syncBg(d);
+          });
+          // 原生系统深浅推送（Android 壳 Collector: MainActivity.pushSystemTheme
+          // ——config 变化广播/回前台时派发）。比 matchMedia 可靠：WebView 的
+          // 媒体查询可能整场停在创建时刻的值。手动偏好同样让位。
+          window.addEventListener("collector-system-theme", function (e) {
+            if (readPref()) return;
+            var d = e && e.detail && typeof e.detail.dark === "boolean" ? e.detail.dark : sysDark();
+            el.classList.toggle("dark", d);
+            syncBg(d);
+          });
+          // 跨窗口偏好广播（storage 事件只在其他窗口写入时触发）：主窗顶栏/
+          // 设置切换主题 → quick 即时跟随；"system" 表示回到跟随系统
+          window.addEventListener("storage", function (e) {
+            if (e.key !== "collector:theme" || e.newValue == null) return;
+            var v = e.newValue === "dark" || e.newValue === "light" ? e.newValue : null;
+            var d = dark(v);
+            el.classList.toggle("dark", d);
+            syncBg(d);
+          });
+          // 启动封面（2026-10-25 collector_5f9283a1 用户定「splash 可以加，
+          // 比启动时页面空白要好」）：Android 主体入口的 Activity 窗口是透明
+          // 的，WebView 首帧之前什么都看不见（透出桌面=「空白」）。这里在页面
+          // 里先画一层品牌底（静态标记在 body 里，见 #boot-splash），React 首
+          // 次 commit 后由 main.tsx 淡出摘除；下面这条 6s 兜底专防 JS 崩了/
+          // 包拉取失败导致封面滞留。浮层（#/overlay）与快捷窗要透明、桌面已
+          // 有自己的防闪白三件套——都不挂。
+          if (androidApp && !overlayEntry && !quick) {
+            el.classList.add("boot-splash-on");
+            var spStyle = document.createElement("style");
+            spStyle.textContent =
+              "html.boot-splash-on #boot-splash{position:fixed;inset:0;z-index:9999;" +
+              "display:flex;flex-direction:column;align-items:center;justify-content:center;" +
+              "gap:12px;pointer-events:none;background:#eff0f2;color:#232429;" +
+              "transition:opacity .18s ease;-webkit-user-select:none;user-select:none}" +
+              "html.dark.boot-splash-on #boot-splash{background:#17181a;color:#f3f3f5}" +
+              "#boot-splash img{width:56px;height:56px;border-radius:14px}" +
+              "#boot-splash img[data-loading]{background:linear-gradient(105deg,#8882 30%,#9995,#8882 70%) 100% 0/250% 100%}" +
+              "@media(prefers-reduced-motion:no-preference){#boot-splash img[data-loading]{animation:splash 1.3s infinite}}" +
+              "@keyframes splash{to{background-position:-65% 0}}" +
+              "#boot-splash span{font:600 17px/1 -apple-system,'PingFang SC',sans-serif}";
+            document.head.appendChild(spStyle);
+            setTimeout(function () {
+              var b = document.getElementById("boot-splash");
+              if (b) b.remove();
+            }, 6000);
+          }
+        } catch (e) {}
+      })();
+    </script>
+    <title>Collector</title>
+    <!-- 启动封面默认隐藏：只有 Android 主体入口由上层内联脚本加
+         html.boot-splash-on 才显示（浮层/快捷窗/待办浮窗要透明，桌面有自己的
+         防闪白三件套，web 不需要）——静态标记在 body 里，勿删 -->
+    <style>
+      #boot-splash {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <!-- 启动封面（样式与显示条件见 head 内联脚本的 boot-splash 段，摘除见
+         main.tsx 的 BootSplashExit）：只在 Android 主体入口显示 -->
+    <div id="boot-splash" aria-hidden="true">
+      <img data-loading onload="this.removeAttribute('data-loading')" onerror="this.removeAttribute('data-loading')" src="/favicon.svg" alt="" width="56" height="56" />
+      <span>Collector</span>
+    </div>
+    <div id="app"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

@@ -1,0 +1,7 @@
+# index.html 永不缓存（2026-09-27）：HTML 被边缘/浏览器缓存会引用旧 hash 的
+# JS——多次「部署了用户还看到旧版」的根源；带 hash 的 /assets/* 走默认
+# immutable 长缓存（内容变 hash 变，天然失效）
+/index.html
+  Cache-Control: no-store
+/
+  Cache-Control: no-store

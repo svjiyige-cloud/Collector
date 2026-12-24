@@ -1,0 +1,10 @@
+packages:
+  - "packages/*"
+  - "web"
+  - "desktop"
+  - "."
+allowBuilds:
+  esbuild: true
+minimumReleaseAgeExclude:
+  - '@unified-service/realtime@0.1.7 || 0.1.8'
+  - '@unified-service/realtimedb-sdk@0.2.8 || 0.3.0'

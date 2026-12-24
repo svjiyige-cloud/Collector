@@ -1,0 +1,81 @@
+/* 仅条目备注徽标打开的阅读窗，沿用 ViewerDialog 的滚动与手势处理。 */
+.ai-note-reader {
+  --note-line: color-mix(in srgb, var(--foreground) 10%, transparent);
+  --note-soft: color-mix(in srgb, var(--foreground) 5%, transparent);
+  --note-gutter: 24px;
+  border: 1px solid var(--note-line);
+  border-radius: 20px;
+  background: var(--popover);
+  box-shadow: 0 24px 72px #0002, 0 4px 14px #0001;
+  -webkit-font-smoothing: antialiased;
+}
+.ai-note-reader > :first-child {
+  padding: 17px calc(var(--note-gutter) - 6px) 17px var(--note-gutter);
+  border-bottom: 1px solid var(--note-line);
+}
+.ai-note-reader .note-emblem {
+  width: 32px;
+  height: 32px;
+  padding: 7px;
+  margin-right: 4px;
+  border-radius: 10px;
+  color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 10%, transparent);
+}
+.note-heading, .note-tools, .note-byline, .note-agent {
+  display: flex;
+  align-items: center;
+}
+.note-heading { gap: 12px; font-size: 17px; letter-spacing: 0; }
+.note-time {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 400;
+  color: var(--muted-foreground);
+  white-space: nowrap;
+}
+.note-count, .note-index, .note-model {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted-foreground);
+  background: var(--note-soft);
+  border-radius: 6px;
+  padding: 2px 7px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.note-tools { gap: 3px; color: var(--muted-foreground); }
+.note-tools::after { content: ""; width: 1px; height: 16px; margin-left: 8px; background: var(--note-line); }
+.note-tools button, .note-tools + button {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  color: var(--muted-foreground);
+  cursor: pointer;
+}
+.note-tools button:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
+@media (hover:hover) {
+  .note-tools button:hover, .note-tools + button:hover { background: var(--note-soft); color: var(--foreground); }
+  .note-tools .note-remove:hover { background: color-mix(in srgb, var(--destructive) 9%, transparent); color: var(--destructive); }
+}
+.ai-note-reader [data-ime-body] { padding: 0 var(--note-gutter); }
+.note-round { padding: 20px 0 22px; overflow-wrap: anywhere; }
+.note-round + .note-round { border-top: 1px solid var(--note-line); }
+.note-byline { gap: 6px 9px; flex-wrap: wrap; margin-bottom: 12px; }
+.note-agent { gap: 6px; font-size: 13px; font-weight: 600; }
+.note-byline .note-time { margin-left: auto; }
+.note-session { margin-top: 12px; }
+.note-round .animate-section-in > div { font-size: 15px; line-height: 1.8; }
+.note-round p + p { margin-top: .8em; }
+.note-round strong { font-weight: 620; }
+@media (max-width: 520px) {
+  .ai-note-reader { --note-gutter: 16px; border-radius: 17px; }
+  .ai-note-reader > :first-child { padding-block: 13px; }
+  .note-heading:has(time) { flex-direction: column; gap: 1px; align-items: start; font-size: 16px; line-height: 1.4; }
+  .note-heading .note-time { font-size: 11px; }
+  .note-tools { gap: 1px; }
+  .note-tools::after { margin-left: 4px; }
+  .note-round { padding: 15px 0 18px; }
+}

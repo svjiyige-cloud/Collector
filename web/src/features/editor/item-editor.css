@@ -1,0 +1,165 @@
+.collector-editor.item-writer {
+  --inset: 24px;
+  --line: color-mix(in srgb, var(--foreground) 10%, transparent);
+  --wash: color-mix(in srgb, var(--foreground) 4%, transparent);
+  width: min(684px, calc(100vw - 32px));
+  max-width: none;
+  max-height: min(88dvh, 900px);
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  box-shadow: 0 24px 80px #0003, 0 4px 15px #0001;
+}
+.item-writer .edit-header {
+  flex: none;
+  padding: 18px 60px 14px var(--inset);
+}
+.item-writer .edit-header h2 { font-size: 17px; font-weight: 600; letter-spacing: .01em; }
+.item-writer .edit-header .font-mono { color: var(--key); font-size: 12px; }
+.item-writer .edit-share {
+  order: 1;
+  margin-left: auto;
+  background: none;
+  border: 0;
+  width: 30px;
+  height: 30px;
+  color: var(--muted-foreground);
+}
+.item-writer .edit-share svg { width: 16px; height: 16px; }
+.item-writer .edit-share:hover { background: var(--wash); color: var(--primary); }
+.item-writer .edit-header .absolute { position: static; order: 2; margin-left: 0; }
+.item-writer > [data-slot="dialog-close"] { background: transparent; top: 18px; right: 18px; }
+.edit-format, .edit-tools, .edit-format button, .edit-block-picker, .edit-source-label {
+  display: flex;
+  align-items: center;
+}
+.edit-format {
+  margin: 0 calc(var(--inset) - 8px);
+  padding: 5px;
+  background: var(--wash);
+  border-radius: 10px;
+  font-size: 13px;
+  color: var(--muted-foreground);
+  flex: none;
+  min-width: 0;
+  gap: 6px;
+}
+.edit-tools { flex: 1; overflow-x: auto; scrollbar-width: none; gap: 2px; }
+.edit-tools::-webkit-scrollbar { display: none; }
+.edit-tools > *, .edit-mode {
+  border-radius: 6px;
+  flex: none;
+  position: relative;
+  justify-content: center;
+  min-width: 32px;
+  height: 31px;
+  cursor: pointer;
+}
+.edit-tools > :focus-visible, .edit-block-picker:focus-within { outline: 2px solid var(--ring); outline-offset: -2px; }
+.edit-block-picker { gap: 7px; padding: 0 8px; color: var(--foreground); }
+.edit-block-picker select { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
+.edit-mode, .edit-source-label { font-size: 12px; gap: 6px; padding: 0 9px; }
+.edit-source-label { flex: 1; font-family: var(--font-mono); }
+.edit-format button:disabled { opacity: .35; cursor: default; }
+.edit-format .edit-divider { margin-left: 12px; }
+.edit-divider::before {
+  content: "";
+  position: absolute;
+  left: -7.5px;
+  width: 1px;
+  height: 14px;
+  background: var(--line);
+}
+@media (hover:hover) {
+  .edit-format :is(button:not(:disabled), .edit-block-picker):hover, .item-writer .edit-actions button:not(.edit-save):hover {
+    background: var(--wash);
+    color: var(--foreground);
+  }
+}
+.edit-format button[aria-pressed="true"], .edit-source-label + button {
+  color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 13%, transparent);
+}
+.edit-scroll {
+  padding: 0 var(--inset) 12px;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.item-writer [data-quick-scroll-root] {
+  padding: 0;
+  border: 0;
+  background: none;
+  border-radius: 0;
+  overflow: visible;
+}
+.item-writer .md-editor-content, .item-writer .edit-source {
+  padding: 20px 0;
+  width: 100%;
+  min-height: clamp(175px, 30dvh, 310px);
+  font-size: 16px;
+  line-height: 1.8;
+  overflow-wrap: anywhere;
+  caret-color: var(--primary);
+}
+.item-writer .edit-source {
+  resize: vertical;
+  display: block;
+  font: 14px/1.8 var(--font-mono);
+  background: none;
+  outline: none;
+  field-sizing: content;
+}
+.item-writer .md-editor-content :is(h1,h2,h3,h4,h5,h6) { font-weight: 650; line-height: 1.4; margin: 1em 0 .5em; }
+.item-writer .md-editor-content h1 { font-size: 1.5em; }
+.item-writer .md-editor-content h2 { font-size: 1.25em; }
+.item-writer .md-editor-content h3 { font-size: 1.1em; }
+.item-writer .md-editor-content > :first-child { margin-top: 0; }
+.item-writer .md-editor-content blockquote {
+  border-left: 3px solid var(--primary);
+  padding-left: 14px;
+  margin: 12px 0;
+}
+.item-writer .md-editor-content :is(ul,ol):not([data-type="taskList"]) > li::marker { color: var(--primary); }
+.item-writer .md-editor-content li p { margin-block: 2px; }
+.item-writer .md-editor-content pre { padding: 14px; border-radius: 10px; }
+.item-writer .md-editor-content :not(pre) > code { font-size: .88em; padding: 2px 5px; }
+.item-writer .edit-hints { padding-top: 0; }
+.item-writer .edit-options { gap: 4px 14px; }
+.item-writer .edit-count { margin-left: auto; color: var(--key); font-size: 12px; font-variant-numeric: tabular-nums; }
+.item-writer .edit-actions {
+  flex: none;
+  padding: 14px calc(var(--inset) - 2px);
+  gap: 8px;
+  border-top: 1px solid var(--line);
+}
+.item-writer .edit-actions button {
+  border-radius: 10px;
+  height: 36px;
+  font-size: 14px;
+  box-shadow: none;
+  padding: 0 13px;
+}
+.item-writer .edit-actions button:not(.edit-save) { background: transparent; border-color: transparent; color: var(--muted-foreground); }
+.item-writer .edit-actions .edit-delete { margin-left: -10px; }
+.item-writer .edit-actions .edit-delete:is(:hover,:focus-visible) { color: var(--destructive); background: color-mix(in srgb,var(--destructive) 10%,transparent); }
+.item-writer .edit-actions .edit-save { min-width: 88px; font-weight: 600; padding: 0 17px; }
+.item-writer .edit-actions kbd { border-radius: 5px; background: #0001; color: inherit; opacity: .75; }
+@media (max-width: 580px) {
+  .collector-editor.item-writer { --inset: 16px; width: calc(100vw - 20px); max-height: calc(100dvh - 20px); }
+  .item-writer .edit-header { padding-block: 14px; padding-right: 47px; }
+  .item-writer > [data-slot="dialog-close"] { top: 14px; right: 12px; }
+  .item-writer .edit-header .font-mono { font-size: 10px; }
+  .edit-format { padding: 3px; gap: 2px; }
+  .edit-mode { border-left: 1px solid var(--line); border-radius: 0; }
+  .edit-tools > * { height: 35px; min-width: 35px; }
+  .item-writer .edit-actions { padding: 11px 12px; gap: 2px; flex-wrap: wrap; }
+  .item-writer .edit-actions button { padding: 0 9px; font-size: 13px; }
+  .item-writer .edit-actions .edit-save { min-width: 60px; padding: 0 13px; }
+  .item-writer .edit-actions .edit-delete { margin-left: 0; }
+  .item-writer .edit-actions kbd, .item-writer .edit-count { display: none; }
+}

@@ -1,0 +1,4 @@
+# 自建 Rust sparse registry（2026-11-13）：unified-realtime 等内部 crate。
+# 源码真身 unified-service/packages/realtime/rust；发布脚本 scripts/publish-rust-crate.mjs。
+[registries.unkey]
+index = "sparse+https://crates.youquxing.com/rust-registry/"

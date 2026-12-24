@@ -1,0 +1,10 @@
+export const IDLE_START: string;
+export const IDLE_END: string;
+export const IDLE_STEP_MIN: number;
+export function parseTod(v: unknown): { h: number; min: number } | null;
+export function normTod(v: unknown): string | null;
+export function idleSlots(stepMin?: number): string[];
+export function inIdleWindow(tod: unknown): boolean;
+export function idleSlotOf(key: string): string;
+export function isCalendarKind(kind: unknown): boolean;
+export function todFor(kind: unknown, tod: unknown, key: string): string | undefined;

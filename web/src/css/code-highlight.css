@@ -1,0 +1,81 @@
+/* 代码块高亮配色（自 index.css 拆出，2026-11-14——行数守卫）：
+   prism token（卡片 fence 预览）与 tiptap codeBlock（lowlight 输出 hljs-*）
+   两个消费面、同一套克制三色。 */
+
+/* prism token 配色（卡片 fence 预览，2026-09-29）——手写少色亮暗两套，
+   不引 prism 主题 css（单态浅色为主，与双态体系不合）。克制三色：
+   注释灰 / 字符串绿 / 关键字天蓝（与命令块 flag 同色系） */
+pre code .token.comment,
+pre code .token.prolog,
+pre code .token.doctype,
+pre code .token.cdata {
+	color: var(--muted-foreground);
+	font-style: italic;
+}
+pre code .token.string,
+pre code .token.char,
+pre code .token.attr-value {
+	color: oklch(0.55 0.12 150);
+}
+pre code .token.keyword,
+pre code .token.boolean,
+pre code .token.function,
+pre code .token.class-name {
+	color: oklch(0.5 0.13 250);
+}
+pre code .token.number,
+pre code .token.operator,
+pre code .token.punctuation {
+	color: var(--foreground);
+	opacity: 0.75;
+}
+.dark pre code .token.string,
+.dark pre code .token.char,
+.dark pre code .token.attr-value {
+	color: oklch(0.78 0.1 150);
+}
+.dark pre code .token.keyword,
+.dark pre code .token.boolean,
+.dark pre code .token.function,
+.dark pre code .token.class-name {
+	color: oklch(0.75 0.11 250);
+}
+
+/* 编辑器 codeBlock 高亮（lowlight 输出 hljs-*）——与卡片 prism token 同
+   一克制三色（2026-09-29） */
+.tiptap pre code .hljs-comment,
+.tiptap pre code .hljs-quote {
+	color: var(--muted-foreground);
+	font-style: italic;
+}
+.tiptap pre code .hljs-string,
+.tiptap pre code .hljs-char,
+.tiptap pre code .hljs-attr,
+.tiptap pre code .hljs-regexp {
+	color: oklch(0.55 0.12 150);
+}
+.tiptap pre code .hljs-keyword,
+.tiptap pre code .hljs-selector-tag,
+.tiptap pre code .hljs-built_in,
+.tiptap pre code .hljs-title,
+.tiptap pre code .hljs-name {
+	color: oklch(0.5 0.13 250);
+}
+.tiptap pre code .hljs-number,
+.tiptap pre code .hljs-literal {
+	color: var(--foreground);
+	opacity: 0.75;
+}
+.dark .tiptap pre code .hljs-string,
+.dark .tiptap pre code .hljs-char,
+.dark .tiptap pre code .hljs-attr,
+.dark .tiptap pre code .hljs-regexp {
+	color: oklch(0.78 0.1 150);
+}
+.dark .tiptap pre code .hljs-keyword,
+.dark .tiptap pre code .hljs-selector-tag,
+.dark .tiptap pre code .hljs-built_in,
+.dark .tiptap pre code .hljs-title,
+.dark .tiptap pre code .hljs-name {
+	color: oklch(0.75 0.11 250);
+}

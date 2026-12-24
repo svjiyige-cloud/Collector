@@ -1,0 +1,10 @@
+{
+  "name": "collector-app",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "dev": "pnpm --filter web dev",
+    "build": "pnpm --filter web build",
+    "desktop": "pnpm --filter @unified-service/i18n build && pnpm --filter desktop tauri dev"
+  }
+}

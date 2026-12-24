@@ -1,0 +1,516 @@
+/* Collector — application theme */
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "../vendor/ui/styles/interactions.css";
+@import "../vendor/ui/styles/view-transition.css";
+@import "./css/task-editor.css";
+@import "./css/ask-panel.css";
+@import "./css/quick-cat.css";
+@import "./css/voice.css";
+@import "./css/motions.css";
+@import "./css/onboarding.css";
+@import "./css/code-highlight.css";
+@import "./css/workspace.css";
+@import "./css/collection-card.css";
+@import "./css/settings.css";
+@import "./css/update-dialog.css";
+@import "./css/notices.css";
+
+@source "../vendor/ui";
+@source "./**/*.{ts,tsx}";
+
+@custom-variant dark (&:is(.dark *));
+
+/* ── 布局底座：根节点横向裁剪（2026-10-25 collector_5f9283a1）──────────────
+   任何不可断行的长内容（卡片里的长 URL 行最典型）都会把文档内容撑出屏幕。
+   Android WebView 这时会把**布局视口（ICB）**撑到内容宽度——实测 809px，
+   而 documentElement.clientWidth / 媒体查询仍是 360——于是 position: fixed
+   的顶栏、右下 FAB、横幅全按 809 排版，搜索框和 FAB 直接跑到屏幕右缘外，
+   直到那段宽内容离开渲染树才恢复（用户观感「启动后右侧一片空、FAB 不出现、
+   要过几秒才回来」）。
+   在 #app 上裁掉横向溢出即可把 ICB 钉在视口宽度：clip 不建立滚动容器、
+   不改变 overflow-y（文档滚动/滚动定位照常），也不给 fixed 后代造包含块
+   （顶栏仍是视口定位）。⚠️ 同样的 overflow 写在 html/body 上无效——那会
+   传播到视口，管不住 ICB；必须落在 #app 这种普通盒子上。
+   这一层是兜底：具体超宽元素（如 item-card 的链接行）另有 max-w-full 修正。
+   2026-10-25 collector_768a7ac4 主窗滚动容器化后，超宽内容首先撞上的是
+   Main 滚动容器自身的 overflow-x:clip（同口径），本层继续作第二道兜底。 */
+#app {
+	overflow-x: clip;
+}
+
+:root {
+	/* 原生表单控件跟主题（2026-11-07 collector_1da8dd0b「数字输入框的上下
+	   箭头是黑色的」）：number 输入的 spinner 箭头 / datetime-local 的日历
+	   图标 / 自动填充底色都吃 color-scheme——暗色主题不声明 dark 时 UA 按
+	   light 渲染 = 深底黑箭头。声明后原生装饰件自动换白，无需逐组件覆盖。 */
+	color-scheme: light;
+	--background: #eff0f2;
+	--foreground: #232429;
+	--card: #ffffff;
+	--card-foreground: #232429;
+	--popover: #ffffff;
+	--popover-foreground: #232429;
+	/* 主色的两个主题值各定义一次，--primary 只负责按主题选用（浅色 = :root、
+	   深色 = .dark）。别再直接给 --primary 写色值：Android 原生侧的悬浮球
+	   「跟随应用主色」要按名取这两个值对拍（desktop/scripts/gen-icons.mjs
+	   --check），色值一旦搬走对拍即失败。 */
+	--primary-light: #096bcf;
+	--primary-dark: #75baff;
+	--primary: var(--primary-light);
+	--primary-foreground: #ffffff;
+	--secondary: #e9eaec;
+	--secondary-foreground: #2e3034;
+	--muted: #e7e8eb;
+	--muted-foreground: #676970;
+	--accent: #dedfe2;
+	--accent-foreground: #232429;
+	--destructive: #d13d53;
+	--border: #dcdde0;
+	--input: #d0d1d5;
+	--ring: #3087ed;
+	--radius: 0.625rem;
+}
+
+.dark {
+	/* 同 :root——暗色下原生控件装饰件（spinner 箭头/日历图标）换浅色 */
+	color-scheme: dark;
+	--background: #17181a;
+	--foreground: #f3f3f5;
+	--card: #242529;
+	--card-foreground: #f3f3f5;
+	--popover: #292a2e;
+	--popover-foreground: #f3f3f5;
+	--primary: var(--primary-dark);
+	--primary-foreground: #0a2039;
+	--secondary: #303135;
+	--secondary-foreground: #e4e4e6;
+	--muted: #303135;
+	--muted-foreground: #b4b6bf;
+	--accent: #393a3e;
+	--accent-foreground: #fafafa;
+	--destructive: #ff838d;
+	--border: #38393c;
+	--input: #424347;
+	--ring: #409aff;
+}
+
+@theme inline {
+	--font-sans: "Inter", system-ui, sans-serif;
+	--font-mono: "Geist Mono", ui-monospace, monospace;
+	--color-background: var(--background);
+	--color-foreground: var(--foreground);
+	--color-card: var(--card);
+	--color-card-foreground: var(--card-foreground);
+	--color-popover: var(--popover);
+	--color-popover-foreground: var(--popover-foreground);
+	--color-primary: var(--primary);
+	--color-primary-foreground: var(--primary-foreground);
+	--color-secondary: var(--secondary);
+	--color-secondary-foreground: var(--secondary-foreground);
+	--color-muted: var(--muted);
+	--color-muted-foreground: var(--muted-foreground);
+	--color-accent: var(--accent);
+	--color-accent-foreground: var(--accent-foreground);
+	--color-destructive: var(--destructive);
+	--color-border: var(--border);
+	--color-input: var(--input);
+	--color-ring: var(--ring);
+	--radius-sm: calc(var(--radius) - 4px);
+	--radius-md: calc(var(--radius) - 2px);
+	--radius-lg: var(--radius);
+	--radius-xl: calc(var(--radius) + 4px);
+}
+
+@layer base {
+	* {
+		@apply border-border outline-ring/50;
+		/* 滚动条全局适配（2026-09-28 用户反馈「暗色 hover 太白太粗」）：
+		   muted-foreground 低透明度 mix——暗色下不刺眼、hover 适度变亮；
+		   Firefox thin + 双色 */
+		scrollbar-width: thin;
+		scrollbar-color: color-mix(in oklab, var(--muted-foreground) 26%, transparent)
+			transparent;
+	}
+	/* 滚动橡皮筋禁用（2026-11-13 用户「overscroll-behavior: none 整一下，
+	   滚动别拉橡皮筋了」）——⚠️ 只能落在 html 与各滚动容器自己身上（各容器类
+	   带 overscroll-none；utilities 层同值），**绝不能写 `*`**：
+	   overflow:hidden 的裁剪层也是滚动容器，overscroll-behavior:none 会让它
+	   就地吞掉触摸滚动链——手指落在任意 overflow-hidden 元素上（收拢分组
+	   裁剪层 / 卡片图片框 / 代码块）整页滚不动（2026-11-15
+	   collector_49f35d58 用户报「发给我的/已发送页滚不动」）。CDP 触摸手势
+	   实测（390×844 触屏模拟，同 DOM 结构）：* 规则在 = 滚 0px；改成 html +
+	   滚动容器各自 none = 滚 300px；裁剪层单独 auto = 恢复但内层再嵌一层
+	   overflow-hidden（图片框）依旧 0px——所以只有撤掉通配这一处是根治。
+	   新写滚动容器记得自己带 overscroll-none。 */
+	html {
+		overscroll-behavior: none;
+	}
+	/* 全局文本选区灰（2026-10-24 collector_ecc66c67「整个应用的文本选择
+	   全部换灰」——**仅移动端**，同日用户定案「桌面端不改选中态颜色（灰底
+	   白字看不清，回系统默认）；移动端改就成」）：浏览器默认选区是系统强
+	   调色（蓝），与黑白极简不搭——固定中性灰底 + 白字，深浅主题同值。
+	   accent-color 同灰：Android WebView 的选区水滴手柄取 accent-color
+	   （2026-10-24 collector_ec437f6c ask-panel 先例）。触屏门控与滚动条
+	   隐藏同款 @media（桌面指针设备回 UA 默认选区，caret-color 全程不动）。 */
+	@media (hover: none) and (pointer: coarse) {
+		::selection {
+			background: oklch(0.556 0 0);
+			color: oklch(0.985 0 0);
+		}
+		html {
+			accent-color: oklch(0.556 0 0);
+		}
+		/* 编辑器 contenteditable 的长按水滴手柄（2026-10-25 collector_c7c91b3b
+		   「quick-sheet 长按水滴还是浅绿」）：Chromium 的 contenteditable
+		   selection handle 取 caret-color——html 级 accent-color 只管普通文本
+		   （ask-panel 先例管不到 TipTap）。三编辑器触屏统一灰 */
+		.ProseMirror {
+			caret-color: oklch(0.556 0 0);
+		}
+	}
+	/* [hidden] 显隐兜底（2026-10-24 FAB「点了没反应」排查顺手钉）：Base UI
+	   Portal keepMounted 的关闭态（quick-sheet 等）靠 hidden 属性隐藏——UA
+	   样式表的 [hidden]{display:none} 会被任何作者 display 类压过，Tailwind
+	   v4 preflight 已带 !important 版（`[hidden]:where(:not([hidden='until-found']))`），
+	   这里同款再钉一层，防 WebView UA 差异（Android 未逐一验证）。 */
+	[hidden]:where(:not([hidden="until-found"])) {
+		display: none !important;
+	}
+	::-webkit-scrollbar {
+		width: 4px; /* 2026-09-29 用户反馈仍明显，6 → 4 + 常态更低透明 */
+		height: 4px;
+	}
+	::-webkit-scrollbar-track {
+		background: transparent;
+	}
+	::-webkit-scrollbar-thumb {
+		background: color-mix(in oklab, var(--muted-foreground) 26%, transparent);
+		border-radius: 9999px;
+	}
+	::-webkit-scrollbar-thumb:hover {
+		background: color-mix(in oklab, var(--muted-foreground) 48%, transparent);
+	}
+	::-webkit-scrollbar-corner {
+		background: transparent;
+	}
+	body {
+		@apply bg-background text-foreground font-sans antialiased;
+	}
+}
+
+/* toast 上移避开底部多选操作栏（2026-09-29 用户实锤：web 大屏也会盖）
+   ——工具条 fixed bottom 6 + 高 ~40px，toast 起位 5.5rem 以上；全屏宽
+   统一（无工具条时底部留白多一点，观感一致优先） */
+[data-sonner-toaster] {
+	bottom: 5.5rem !important;
+}
+
+/* toast 宽度适应内容（2026-10-04 用户需求「短内容别占一整条」）：sonner
+   默认 [data-sonner-toast] width: var(--width)（恒 356px）——改 fit-content
+   短内容收缩贴合，上限仍 356（长内容换行不摊大）；窄屏不超视口。
+   ⚠️ 居中三件套（同日用户实锤「适应内容但偏左了」）：toast 是
+   position: absolute（sonner 堆叠动画），absolute 元素 margin auto 居中
+   须 left/right 双 0 约束 + fit-content 宽；ol 容器是 block，align-items
+   无效。toaster 容器同步钉满视口（left/right 0 + width auto）——窄屏下
+   sonner mobile 定位是 left:16px + width:100vw（右溢 16px），toast 居中
+   于溢出盒会整体偏右 16px */
+[data-sonner-toast] {
+	width: fit-content !important;
+	max-width: min(var(--width), calc(100vw - 2rem)) !important;
+	left: 0 !important;
+	right: 0 !important;
+	margin-inline: auto !important;
+}
+[data-sonner-toaster] {
+	left: 0 !important;
+	right: 0 !important;
+	width: auto !important;
+	/* sonner center 定位 = left:50% + translateX(-50%)——left 已被上面覆盖
+	   为 0，残留的 translateX(-50%) 会把整个容器推左半屏，必须一并清掉 */
+	transform: none !important;
+}
+
+/* 代码高亮配色（prism token / tiptap hljs）已拆至 css/code-highlight.css
+   （2026-11-14——行数守卫余量），头部 @import 引入 */
+
+/* Android 快捷浮层模式（悬浮球唤起）：透明 Activity 窗口透出原应用，
+   body 背景必须让位——由 App 层进入/退出该模式时加减 html.quick-overlay
+   class（index.html 阻塞脚本只处理 html 底色，body 归这里运行时控制） */
+html.quick-overlay body {
+	background: transparent !important;
+}
+
+/* 编辑器 img-pending 占位盒（2026-11-19 collector_b49c6573）：marker 无本机
+   blob 时 img 无 src、EDITOR_IMG_CLASS 的 img[src^=…] 选择器不命中——灰块
+   塌成 2px 细条零指示。wrap 本体顶上（md 占位同款观感：虚线框 + 低强调底
+   + 中央「待同步·点击重试」，点击走手动重试）。 */
+.img-pending-box {
+	display: block;
+	width: 100%;
+	min-height: 5rem;
+	margin: 0.375rem 0;
+	border: 1px dashed var(--color-muted-foreground, currentColor);
+	border-radius: 0.375rem;
+	background: var(--color-muted, rgba(0, 0, 0, 0.05));
+	box-sizing: border-box;
+}
+
+/* 编辑器图片右上角删除叉：触屏端常显（无 Delete 键，图片插错只能靠点按删）；
+   桌面指针设备默认隐藏、hover 图片（.img-wrap）时浮现（2026-10-09 用户需求），
+   按钮创建逻辑见 image/image-ext.ts */
+.img-del-btn {
+	position: absolute;
+	top: 0;
+	right: 0;
+	z-index: 1;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 22px;
+	height: 22px;
+	border-radius: 9999px;
+	border: none;
+	background: rgba(0, 0, 0, 0.55);
+	color: #fff;
+	font-size: 13px;
+	line-height: 1;
+	backdrop-filter: blur(4px);
+	opacity: 0.75;
+}
+.img-del-btn:active {
+	opacity: 1;
+}
+@media (hover: hover) and (pointer: fine) {
+	.img-del-btn {
+		opacity: 0;
+		transition: opacity 0.15s;
+	}
+	/* :focus-visible 显形已随 tabIndex=-1 退役（collector_fb151fdf——Tab 序里
+	   再也到不了这个按钮，显形规则成死码删掉；hover 浮现不受影响） */
+	.img-wrap:hover .img-del-btn {
+		opacity: 0.85;
+	}
+}
+
+/* TipTap placeholder（首行空态提示） */
+.tiptap p.is-editor-empty:first-child::before {
+	content: attr(data-placeholder);
+	float: left;
+	height: 0;
+	pointer-events: none;
+	color: var(--muted-foreground);
+}
+
+/* 编辑器段落可见段距（2026-11-12 collector_c3d54025 召回「换行没了」观感根治）：
+   preflight 归零 p margin 后段距 = 行距，多段与一段长文自然换行观感零区别——
+   数据链三面审计始终完好，丢的是段落视觉信号。0.5em 肉眼可辨；首尾段与
+   列表内段落不叠距（贴内容/列表自管）。 */
+.tiptap p {
+	margin-block: 0.5em;
+}
+.tiptap li p,
+.tiptap li > div > p {
+	margin-block: 0;
+}
+.tiptap p:first-child {
+	margin-block-start: 0;
+}
+.tiptap p:last-child {
+	margin-block-end: 0;
+}
+
+/* quick 弹窗 #标签 高亮（纯 Decoration，不改动文档）：
+   输入进行中（光标在 token 内/紧随其后）= 灰色，定格后由 .tag-tone 色环赋色
+   （--tag-h 由装饰按标签名哈希 + 相邻消歧写入，同名同色） */
+.quick-tag {
+	padding: 0 2px;
+	border-radius: 3px;
+}
+
+.quick-tag-editing {
+	color: var(--muted-foreground);
+	background: var(--muted);
+}
+
+/* tag 色环：按标签名哈希到 --tag-h 色相，柔和彩色标签（明暗双态） */
+.tag-tone {
+	color: oklch(0.48 0.15 var(--tag-h));
+	background: oklch(0.94 0.04 var(--tag-h));
+	border-color: oklch(0.86 0.06 var(--tag-h));
+}
+
+.dark .tag-tone {
+	color: oklch(0.83 0.12 var(--tag-h));
+	background: oklch(0.32 0.06 var(--tag-h));
+	border-color: oklch(0.46 0.09 var(--tag-h));
+}
+
+/* 网络图片加载骨架（shimmer，2026-09-26 用户定）：容器灰底 + 扫光层。
+ * 扫光是 transform: translateX 动画（合成层零重排，不卡）；灰色中性渐变
+ * 明暗模式通用。加载完成移除类名即静止。 */
+.img-shimmer {
+	position: relative;
+	overflow: hidden;
+	background: var(--muted);
+}
+.img-shimmer::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	transform: translateX(-100%);
+	background: linear-gradient(90deg, transparent, rgb(128 128 128 / 0.14), transparent);
+	animation: img-shimmer-sweep 1.3s infinite;
+}
+@keyframes img-shimmer-sweep {
+	to {
+		transform: translateX(100%);
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.img-shimmer::after {
+		animation: none;
+	}
+}
+
+/* 已处理分组降档（2026-09-27 用户定：可以暗一点但颜色要保留）——标题转
+   muted 灰与待处理区分；标签 tag-tone 彩色原样（容器不用 opacity：合成
+   降档会把标签彩色一起冲掉，子级救不回来）；摘要/日期本就是 muted。 */
+.resolved-dim [data-slot="card"] :is(.text-base.font-medium, .collection-title) {
+	color: var(--muted-foreground);
+}
+
+/* 触屏菜单项的焦点高亮：**保留背景**（2026-10-27 用户实锤「hover 效果
+   怎么回不来了，那种背景色能明显看出来的，现在 hover 是文本变亮」）。
+   原规则（2026-10-06）在 @media (hover: none) 下把 :focus 背景强制透明，
+   理由是「Base UI 打开菜单自动聚焦首项会被误读成选中态」——但代价是在
+   触屏/仿真环境里所有菜单项都失去悬停/聚焦反馈，只剩文字变色。
+   取舍：显式覆盖用可见背景，首项误读靠 Check / 选中态背景区分。 */
+
+/* 设置搜索跳转的高亮闪现（2026-10-06）：搜索结果点进分组后锚点块闪一下
+   底色提示位置，1.6s 渐隐（前 60% 保持高亮再淡出，肉眼有足够时间定位） */
+@keyframes set-flash {
+	0%,
+	60% {
+		background-color: color-mix(in oklab, var(--primary) 12%, transparent);
+	}
+	100% {
+		background-color: transparent;
+	}
+}
+.set-flash {
+	border-radius: 0.5rem;
+	animation: set-flash 1.6s ease-out;
+}
+
+/* 卡片定位高亮（2026-10-07 到期横幅跳转）：box-shadow 色环跟随圆角、不填
+   底——直接用 set-flash 的背景填底会在卡片 rounded-4xl 大圆角外露四个直
+   角深色块（用户反馈「四个角黑黑的」），环式高亮贴卡片边缘无此问题 */
+@keyframes card-flash {
+	0%,
+	60% {
+		box-shadow: 0 0 0 2px
+			color-mix(in oklab, var(--primary) 50%, transparent);
+	}
+	100% {
+		box-shadow: 0 0 0 2px transparent;
+	}
+}
+.card-flash {
+	border-radius: 2rem; /* 匹配卡片 rounded-4xl */
+	animation: card-flash 1.6s ease-out;
+}
+
+/* 疑问 Q&A 面板样式（.ask-md 渲染 / .ask-caret 流式光标 / .ask-panel 选区）
+   已拆至 css/ask-panel.css（2026-10-24——行数守卫余量），头部 @import 引入 */
+
+/* 触屏端隐藏滚动条（2026-10-07 用户反馈「移动端首页两个滚动条，不需要」）：
+   touch 交互滚动自明，滚动条纯视觉噪音（原生 app 也不显示）——html 页面
+   滚动与内层 overflow 容器（设置三级视图/Q&A 面板等）一并隐藏；桌面
+   （hover:hover）保留 */
+@media (hover: none) {
+	* {
+		scrollbar-width: none;
+	}
+	*::-webkit-scrollbar {
+		display: none;
+	}
+}
+
+/* 细滚动条例外（2026-10-07 用户需求「分类浮窗里可以加滚动条，但不要太粗」）：
+   触屏全局隐藏下显式想要滚动提示的内层容器（归类浮窗列表）——class 特异性
+   压过上面的 `*` 通配，3px 窄条 + 低透明不抢戏 */
+/* 无滚动条容器（2026-10-14 看板列）：滚动能力保留、滚动条全隐藏——头尾
+   渐变阴影（组件内 absolute）承担「可滚」提示 */
+.no-sb {
+	scrollbar-width: none;
+}
+.no-sb::-webkit-scrollbar {
+	display: none;
+}
+/* 看板列头尾雾化渐隐条（TaskZones，2026-10-14 用户反馈「模糊感太差，没有
+   可滚动的感觉」）：h-3 纯色渐变 → 2.5rem 双层雾化——::before backdrop-blur
+   真模糊滚动内容（macOS frost 式，mask 让模糊强度沿条渐弱；mask 应用在元素
+   整体输出上、对 backdrop-filter 同样生效），组件内再叠实色渐变层增强边缘
+   对比；.kanban-fade-off = 滚到边平滑收起（opacity 过渡替代条件渲染闪切）。
+   颜色随 var(--background) 走，明暗主题自动适配 */
+.kanban-fade {
+	height: 2.5rem;
+	pointer-events: none;
+	transition: opacity 200ms;
+}
+.kanban-fade::before {
+	content: "";
+	position: absolute;
+	inset: 0;
+	backdrop-filter: blur(4px);
+	-webkit-backdrop-filter: blur(4px);
+}
+.kanban-fade-top::before {
+	mask-image: linear-gradient(to bottom, black, transparent 85%);
+	-webkit-mask-image: linear-gradient(to bottom, black, transparent 85%);
+}
+.kanban-fade-bottom::before {
+	mask-image: linear-gradient(to top, black, transparent 85%);
+	-webkit-mask-image: linear-gradient(to top, black, transparent 85%);
+}
+.kanban-fade-off {
+	opacity: 0;
+}
+
+.thin-sb {
+	scrollbar-width: thin;
+	scrollbar-color: color-mix(in oklab, var(--muted-foreground) 18%, transparent)
+		transparent;
+}
+.thin-sb::-webkit-scrollbar {
+	display: block;
+	width: 2px;
+	height: 2px;
+}
+.thin-sb::-webkit-scrollbar-thumb {
+	background: color-mix(in oklab, var(--muted-foreground) 18%, transparent);
+	border-radius: 9999px;
+}
+.thin-sb::-webkit-scrollbar-track {
+	background: transparent;
+}
+
+/* 语音聆听态视觉（caret 隐藏 / 渐变波浪）拆至 css/voice.css——行数守卫 */
+
+/* ⚠️ 常驻指示点禁用 infinite CSS 动画（2026-10-31 耗电第三刀 collector_
+   q3f8wIGW 实锤）：任何无限动画（含 transform/opacity 合成器动画）都会让
+   WebView 以满刷新率连产帧——静置实测 DrawFrame 恒 60/s + 主线程每秒 4 轮
+   layout→commit，前台渲染管线永不休眠（前台耗电主体）。慢闪一律用
+   components/slow-blink.tsx（JS 低频两态，~1fps 级）。原 ping-wide 波纹 /
+   diag-alert-blink 类已随此删（消费方 AgentBanner/TopBar 已换 SlowBlink）；
+   短暂状态动画（加载 shimmer / 面板内短场景）不受此限。 */
+
+/* 可点击元素一律手型（2026-10-27 用户需求）：Tailwind v4 preflight 把
+   button 的 cursor 改回 default（v3 是 pointer），全站缺手型反馈 */
+@layer base {
+	button:not(:disabled), [role="button"]:not([aria-disabled="true"]), a[href],
+	label[for], summary, [data-slot="dropdown-menu-item"], [data-slot="select-item"] { cursor: pointer; }
+	button:disabled, [aria-disabled="true"] { cursor: not-allowed; }
+}

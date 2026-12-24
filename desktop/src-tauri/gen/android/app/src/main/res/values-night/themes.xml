@@ -1,0 +1,11 @@
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <!-- Base application theme. -->
+    <style name="Theme.unified_collector_desktop" parent="Theme.MaterialComponents.DayNight.NoActionBar">
+        <!-- 选择手柄灰色同日间版（2026-10-25，见 values/themes.xml 注释） -->
+        <item name="colorControlActivated">@android:color/darker_gray</item>
+        <!-- 暗色模式状态栏用亮色图标（2026-10-12 修「状态栏文本被覆盖成暗色」）：
+             translucent 主题在部分 ROM 上 DayNight 的夜模式资格判定失效，
+             显式声明 + MainActivity 运行时设置双保险。 -->
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+</resources>

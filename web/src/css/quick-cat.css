@@ -1,0 +1,158 @@
+/* quick 编辑器 `/分类` 高亮（2026-10-19 快录分类语法，从 index.css 拆出——
+ * 行数守卫）：纯 Decoration（quick-extensions 的 QuickCat），词表模糊命中的
+ * token 才上色——上色即「保存会归类」，未匹配的 /word 是普通文本。
+ * 固定色相（区别于 #标签 按名哈希的彩虹）：分类是文件夹语义，所有分类同色。
+ * 点击 token = 取消（删触发符变普通文本）——cursor 提示可点 */
+.quick-cat {
+	padding: 0 2px;
+	border-radius: 3px;
+	cursor: pointer;
+	color: oklch(0.48 0.13 262);
+	background: oklch(0.94 0.035 262);
+}
+
+.dark .quick-cat {
+	color: oklch(0.83 0.11 262);
+	background: oklch(0.32 0.055 262);
+}
+
+/* `+新分类` 新建声明（2026-10-20 用户需求）：绿色（新建语义，区别于已有
+ * 分类的紫）——保存时词表没有也会创建该分类；点击取消同上 */
+.quick-cat-new {
+	color: oklch(0.5 0.12 155);
+	background: oklch(0.93 0.05 155);
+}
+
+.dark .quick-cat-new {
+	color: oklch(0.8 0.12 155);
+	background: oklch(0.3 0.05 155);
+}
+
+/* quick 编辑器日期/时间高亮（2026-10-21 用户需求「识别到日期或时间就自动
+ * 高亮，输入框下边提示，可点击取消」）：QuickWhen 装饰（quick-extensions），
+ * 开头命中 parseWhen 的日期/时间区间上色——上色即「保存会设 dueAt 提醒」。
+ * 中性蓝（区别于分类紫 / 新建绿）；点击区间 = 取消本次（文本原样保留，
+ * 保存不带 dueAt）——cursor 提示可点 */
+.quick-when {
+	padding: 0 2px;
+	border-radius: 3px;
+	cursor: pointer;
+	color: oklch(0.48 0.13 242);
+	background: oklch(0.94 0.035 242);
+}
+
+.dark .quick-when {
+	color: oklch(0.83 0.11 242);
+	background: oklch(0.32 0.055 242);
+}
+
+/* quick 编辑器 `~HH:MM` 定时任务高亮（2026-11-21 用户需求「波浪号关键词输入
+ * 时也要高亮和提示」）：QuickDelay 装饰——命中即「保存会登记定时任务」（到点
+ * 派 Agent）。Emerald（与定时提示行的 Bot 图标同语义）；点击区间 = 取消本次
+ * （文本原样保留，不登记、也不设提醒）——cursor 提示可点 */
+.quick-delay {
+	padding: 0 2px;
+	border-radius: 3px;
+	cursor: pointer;
+	color: oklch(0.47 0.1 163);
+	background: oklch(0.94 0.04 163);
+}
+
+.dark .quick-delay {
+	color: oklch(0.84 0.1 163);
+	background: oklch(0.3 0.05 163);
+}
+
+/* @提及高亮（2026-10-25，QuickMention 纯装饰）：青色单色系（区别于分类紫/
+   新建绿/日期蓝/#标签彩虹）；2026-11-02 collector_77003df4 起可点击＝取消
+   发送（文本保留、退化为纯文本）——cursor 提示可点，同 /分类 token */
+.quick-mention {
+	padding: 0 2px;
+	border-radius: 3px;
+	cursor: pointer;
+	color: oklch(0.5 0.11 200);
+	background: oklch(0.94 0.035 200);
+}
+
+.dark .quick-mention {
+	color: oklch(0.82 0.1 200);
+	background: oklch(0.32 0.05 200);
+}
+
+/* `/待办` 固定词 token（2026-10-28 用户需求「编辑框的 /待办 要触发」）：
+ * amber 单色系（待办/提醒同族语义色，区别于分类紫/新建绿/日期蓝/提及青/
+ * #标签彩虹）——上色即「保存会打待办标记」（metadata.todo，收集箱隐藏、
+ * 待办 Badge 可筛）；点击取消同 .quick-cat（组合类，color/background 覆盖） */
+.quick-todo {
+	color: oklch(0.5 0.11 75);
+	background: oklch(0.94 0.045 75);
+}
+
+.dark .quick-todo {
+	color: oklch(0.82 0.12 80);
+	background: oklch(0.32 0.05 70);
+}
+
+/* `/今日` 固定词 token（2026-11-21 collector_019f9b06「输入 /今日 触发待办
+ * 归类，但归属于今日」）：蓝单色系（「今天」的时间语义——日期蓝同族，
+ * 与待办 amber 相区分；区别于分类紫/新建绿/提及青/草稿玫红/稍后橙棕/
+ * 推送 teal/#标签彩虹）——上色即「保存会归入今日待办」（todo+todayAt，
+ * 待办视图今日分组 + 悬浮待办可见）；点击取消同 .quick-cat（组合类覆盖） */
+.quick-today {
+	color: oklch(0.48 0.12 255);
+	background: oklch(0.94 0.04 255);
+}
+
+.dark .quick-today {
+	color: oklch(0.82 0.11 260);
+	background: oklch(0.32 0.05 260);
+}
+
+/* `/草稿` 暂存指令 token（2026-11-07 collector_90f6438c）：rose 单色系
+ * （暂存语义，与 header 草稿图标同族——区别于分类紫/新建绿/日期蓝/提及
+ * 青/待办 amber/#标签彩虹）；上色即「保存会暂存为草稿」（不建条目，清稿
+ * 后点草稿图标唤起）；点击取消同 .quick-cat（组合类覆盖） */
+.quick-stash {
+	color: oklch(0.5 0.13 350);
+	background: oklch(0.94 0.04 350);
+}
+
+.dark .quick-stash {
+	color: oklch(0.83 0.11 350);
+	background: oklch(0.32 0.05 350);
+}
+
+/* `/稍后` 指令 token（2026-11-17 collector_2540a4e9「只是入收集库，不被路由
+ * 器收捡」）：橙棕单色系（延后语义，与待办黄同族不同相——区别于分类紫/
+ * 新建绿/日期蓝/提及青/草稿玫红/#标签彩虹）；上色即「保存会带稍后标记」
+ * （metadata.deferRoute，路由巡检跳过、卡片「稍后」徽标可解除）；点击取消
+ * 同 .quick-cat（组合类覆盖） */
+.quick-defer {
+	color: oklch(0.5 0.11 45);
+	background: oklch(0.94 0.04 45);
+}
+
+.dark .quick-defer {
+	color: oklch(0.82 0.11 50);
+	background: oklch(0.32 0.05 40);
+}
+
+/* `》频道名` 推送 token（2026-11-20 collector_96d69c12 续做「quick 窗输入
+ * 》 没有提示也不高亮」）：teal 单色系（频道/收集箱语义——区别于分类紫/
+ * 新建绿/日期蓝/提及青/待办 amber/草稿玫红/稍后橙棕/#标签彩虹）；lib/
+ * push-deco 的 QuickPush 装饰，名单精确命中（pushable——主窗内存/quick 窗
+ * 跨窗镜像）才上色——上色即「保存会推送到该频道」（剥 token 落桶，
+ * shareToUid=__team__ + metadata.project）；点击取消同 .quick-cat（token
+ * 原样保留，保存不剥不推） */
+.quick-push {
+	padding: 0 2px;
+	border-radius: 3px;
+	cursor: pointer;
+	color: oklch(0.47 0.1 175);
+	background: oklch(0.93 0.045 175);
+}
+
+.dark .quick-push {
+	color: oklch(0.82 0.1 175);
+	background: oklch(0.3 0.05 175);
+}

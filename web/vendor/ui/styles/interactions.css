@@ -1,0 +1,129 @@
+@layer base {
+	a,
+	button,
+	[role="button"],
+	summary,
+	input[type="checkbox"],
+	input[type="radio"],
+	select,
+	[contenteditable="true"],
+	label:has(input[type="checkbox"]),
+	label:has(input[type="radio"]) {
+		cursor: pointer;
+	}
+}
+
+/*
+ * 浏览器自动填充样式修正（2026-11-07 用户反馈：登录框被填充后整个变白）。
+ *
+ * 根因：共享 Input 的底色是半透明 bg-input/50，而 Chromium/Safari 对
+ * :-webkit-autofill 强制刷一层不透明 UA 浅底（白/淡蓝）。半透明背景压不住
+ * （Chrome 会直接忽略作者设的 background-color），整个输入框被 UA 底透成白块，
+ * 暗色主题下尤其刺眼。唯一稳定通道：巨型 inset box-shadow 实色盖底 +
+ * -webkit-text-fill-color 接管文字色（UA 还会强制深字，实色底上必须重设）。
+ *
+ * 取值：--input-autofill = bg-input/50 叠 --card 的等效不透明色（autofill
+ * 盖底必须实色，所以按主题拍死两套，各 app 的 --input/--card 均为标准值）：
+ *   亮色 oklch((1+0.922)/2)=0.961；暗色 0.205×0.925+0.075≈0.265。
+ * :hover/:focus/:active 必须逐状态列出——漏一个 Safari 就闪回 UA 白。
+ * :autofill（标准伪类，Firefox）单独成块：FF 不识别的 -webkit- 选择器
+ * 会让整组规则被丢弃，混写会连累标准伪类失效。
+ */
+:root {
+	--input-autofill: oklch(0.961 0 0);
+}
+.dark {
+	--input-autofill: oklch(0.265 0 0);
+}
+
+input:autofill,
+input:autofill:focus,
+textarea:autofill,
+textarea:autofill:focus {
+	-webkit-text-fill-color: var(--foreground);
+	caret-color: var(--foreground);
+	background-color: var(--input-autofill);
+	-webkit-box-shadow: inset 0 0 0 1000px var(--input-autofill);
+}
+
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus,
+input:-webkit-autofill:active,
+textarea:-webkit-autofill,
+textarea:-webkit-autofill:hover,
+textarea:-webkit-autofill:focus,
+textarea:-webkit-autofill:active {
+	-webkit-text-fill-color: var(--foreground);
+	caret-color: var(--foreground);
+	background-color: var(--input-autofill);
+	-webkit-box-shadow: inset 0 0 0 1000px var(--input-autofill);
+}
+
+/*
+ * 焦点圈复刻（仅共享 Input，data-slot 标记）：Tailwind 的 ring 也是 box-shadow，
+ * 上面的 inset-only 声明在 :focus-visible 会把它整个顶掉（autofill 框聚焦无圈）。
+ * 这里按组件 focus-visible:ring-3 ring-ring/30 的等价值补回外圈。
+ * aria-invalid 的红圈属边缘组合（校验失败+自动填充+聚焦），不复刻、仅退化为无圈。
+ */
+input[data-slot="input"]:-webkit-autofill:focus-visible,
+input[data-slot="input"]:autofill:focus-visible {
+	-webkit-box-shadow:
+		inset 0 0 0 1000px var(--input-autofill),
+		0 0 0 3px oklch(from var(--ring) l c h / 30%);
+}
+
+/* favicon / 图片加载占位扫光：底色 muted，中段混入 12% foreground 形成对比条 */
+@keyframes ui-shimmer {
+	0% {
+		background-position: -200% 0;
+	}
+	100% {
+		background-position: 200% 0;
+	}
+}
+
+/* 状态点扩散波纹：比 Tailwind animate-ping 更慢（1.8s）且扩散半径更大（scale 2.6） */
+@keyframes ui-ping {
+	75%,
+	100% {
+		transform: scale(2.6);
+		opacity: 0;
+	}
+}
+
+@layer utilities {
+	.ui-shimmer {
+		background: linear-gradient(
+			90deg,
+			var(--muted) 0%,
+			color-mix(in oklab, var(--muted), var(--foreground) 12%) 50%,
+			var(--muted) 100%
+		);
+		background-size: 200% 100%;
+		animation: ui-shimmer 1.3s ease-in-out infinite;
+	}
+	/* 蓝色主题流光（支付弹窗等蓝底场景；复用 ui-shimmer keyframe，dark 变体） */
+	.ui-shimmer-primary {
+		background: linear-gradient(
+			90deg,
+			rgba(22, 119, 255, 0.08) 0%,
+			rgba(22, 119, 255, 0.18) 50%,
+			rgba(22, 119, 255, 0.08) 100%
+		);
+		background-size: 200% 100%;
+		animation: ui-shimmer 1.3s ease-in-out infinite;
+	}
+	.dark .ui-shimmer-primary {
+		background: linear-gradient(
+			90deg,
+			rgba(61, 155, 255, 0.1) 0%,
+			rgba(61, 155, 255, 0.22) 50%,
+			rgba(61, 155, 255, 0.1) 100%
+		);
+		background-size: 200% 100%;
+	}
+	.ui-ping {
+		animation: ui-ping 1.8s cubic-bezier(0, 0, 0.2, 1) infinite;
+	}
+}

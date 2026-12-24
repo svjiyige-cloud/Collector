@@ -1,0 +1,244 @@
+/* 新人指引预览动画（features/main/Onboarding.tsx，2026-10-23 collector_b042e7b5）：
+ * 四步核心交互的示意动效——纯 CSS 关键帧（定案：不引视频/Lottie——体积敏感
+ * + 黑白极简矢量表达足够，见条目 ai_note）。全部共享同一循环时长 4.2s
+ * （.ob-loop），时间线靠 animation-delay 编排；容器 .ob-win 负责每轮收尾
+ * 统一淡出，入场 keyframes 一律「出现后保持到 100%」（循环瞬跳被容器的
+ * 淡出窗口掩盖）。动画只碰 opacity/transform/色值——合成器驱动，主线程
+ * 零 layout（WKWebView 性能纪律）。keyframes 里的 transform 会覆盖元素
+ * 定位用的 tailwind translate 类——需要位移动画的元素一律双层：外层定位
+ * （absolute/-translate-x-1/2），内层跑动画。 */
+
+/* 每轮收尾统一淡出：82% 前正常演示，94% 已隐（循环重置的掩护窗口） */
+@keyframes ob-win {
+	0%,
+	82% {
+		opacity: 1;
+	}
+	94%,
+	100% {
+		opacity: 0;
+	}
+}
+
+/* 点按（logo 步）：快进快出的一次点击 */
+@keyframes ob-tap-click {
+	0%,
+	6% {
+		opacity: 0;
+		transform: scale(0.5);
+	}
+	10%,
+	14% {
+		opacity: 1;
+		transform: scale(1);
+	}
+	18%,
+	100% {
+		opacity: 0;
+		transform: scale(0.5);
+	}
+}
+
+/* 长按窗口（卡片/FAB 步）：按压点、ring 高亮、声波共用的时间窗——
+ * 7% 落指，13% 完全按实，56% 仍在按住，66% 松开消失 */
+@keyframes ob-hold-win {
+	0%,
+	7% {
+		opacity: 0;
+	}
+	13%,
+	56% {
+		opacity: 1;
+	}
+	66%,
+	100% {
+		opacity: 0;
+	}
+}
+
+/* 弹出（logo 下的分类菜单）：上浮 + 微缩放入场 */
+@keyframes ob-pop {
+	0%,
+	12% {
+		opacity: 0;
+		transform: translateY(-6px) scale(0.97);
+	}
+	24%,
+	100% {
+		opacity: 1;
+		transform: translateY(0) scale(1);
+	}
+}
+
+/* 底部升起（归类 chips sheet） */
+@keyframes ob-rise {
+	0%,
+	26% {
+		opacity: 0;
+		transform: translateY(102%);
+	}
+	40%,
+	100% {
+		opacity: 1;
+		transform: translateY(0);
+	}
+}
+
+/* 通用淡入（菜单项/提示行/转写行等，delay 编排 stagger） */
+@keyframes ob-in {
+	0%,
+	10% {
+		opacity: 0;
+	}
+	20%,
+	100% {
+		opacity: 1;
+	}
+}
+
+/* 字符逐个上屏（打字/转写）：出现后保持，收尾交给 .ob-win 容器 */
+@keyframes ob-char {
+	0%,
+	6% {
+		opacity: 0;
+	}
+	10%,
+	100% {
+		opacity: 1;
+	}
+}
+
+/* 归类 chip 点亮（选中）：直接覆盖元素的默认底/字色 */
+@keyframes ob-chip-on {
+	0%,
+	52% {
+		background-color: var(--secondary);
+		color: var(--foreground);
+	}
+	58%,
+	100% {
+		background-color: var(--foreground);
+		color: var(--background);
+	}
+}
+
+/* 收纳离场（卡片步尾）：归类后卡片从收集箱移走——微缩淡出 */
+@keyframes ob-card-out {
+	0%,
+	74% {
+		opacity: 1;
+		transform: scale(1);
+	}
+	86%,
+	100% {
+		opacity: 0;
+		transform: scale(0.8);
+	}
+}
+
+/* `/分类` token 点亮成分类紫（配色同 quick-cat.css，暗色另起一组） */
+@keyframes ob-tok-on {
+	0%,
+	48% {
+		color: inherit;
+		background-color: transparent;
+	}
+	54%,
+	100% {
+		color: oklch(0.48 0.13 262);
+		background-color: oklch(0.94 0.035 262);
+	}
+}
+@keyframes ob-tok-on-dark {
+	0%,
+	48% {
+		color: inherit;
+		background-color: transparent;
+	}
+	54%,
+	100% {
+		color: oklch(0.83 0.11 262);
+		background-color: oklch(0.32 0.055 262);
+	}
+}
+
+/* 转写声波条（FAB 步）：独立短循环，delay 错相成波浪 */
+@keyframes ob-wave-bar {
+	0%,
+	100% {
+		transform: scaleY(0.35);
+	}
+	50% {
+		transform: scaleY(1);
+	}
+}
+
+/* 输入光标闪烁 */
+@keyframes ob-caret {
+	0%,
+	49% {
+		opacity: 1;
+	}
+	50%,
+	100% {
+		opacity: 0;
+	}
+}
+
+/* ── 动画类（duration 由 .ob-loop 统一，delay 按步编排） ── */
+.ob-loop {
+	animation-duration: 4.2s;
+	animation-iteration-count: infinite;
+	animation-timing-function: ease;
+}
+.ob-win {
+	animation-name: ob-win;
+}
+.ob-tap-click {
+	animation-name: ob-tap-click;
+}
+.ob-hold-win {
+	animation-name: ob-hold-win;
+}
+.ob-pop {
+	animation-name: ob-pop;
+}
+.ob-rise {
+	animation-name: ob-rise;
+}
+.ob-in {
+	animation-name: ob-in;
+}
+.ob-char {
+	animation-name: ob-char;
+}
+.ob-chip-on {
+	animation-name: ob-chip-on;
+}
+.ob-card-out {
+	animation-name: ob-card-out;
+}
+.ob-tok-on {
+	animation-name: ob-tok-on;
+}
+.dark .ob-tok-on {
+	animation-name: ob-tok-on-dark;
+}
+.ob-caret {
+	animation: ob-caret 0.9s steps(1) infinite;
+}
+.ob-wave-bar {
+	animation: ob-wave-bar 0.8s ease-in-out infinite;
+	transform-origin: center;
+}
+
+/* 尊重系统减动效偏好：演示动画退化为静态示意（不空转合成器） */
+@media (prefers-reduced-motion: reduce) {
+	.ob-loop {
+		animation-iteration-count: 1;
+	}
+	.ob-caret,
+	.ob-wave-bar {
+		animation: none;
+	}
+}

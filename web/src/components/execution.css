@@ -1,0 +1,110 @@
+.run-fields, .run-menu, .quick-panel, .route-switch {
+  --run-ink: #0067cc;
+  --run-accent: #127ff1;
+}
+.dark :is(.run-fields, .run-menu, .quick-panel, .route-switch) {
+  --run-ink: #75baff;
+  --run-accent: #1889ff;
+}
+/* 「路由分拣」开关不出系统聚焦环（2026-12-23 collector_c6d7c49c 用户需求
+   「quick 窗 tab 切换路由分拣开关后，外圈有一层蓝色的聚焦态，这个的去掉」）：
+   Tab 聚焦的瞬间开关就地翻转，轨道变色 + 文字变色已经是状态反馈，浏览器给
+   键盘聚焦按钮描的那圈 outline 只是多出来的一圈蓝。 */
+.route-switch:focus-visible { outline: none; }
+.run-fields {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+  gap: 2px;
+  font-size: 13px;
+}
+.run-trigger, .run-option {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+  min-width: 0;
+  border-radius: 7px;
+  padding: 0 8px;
+  height: 32px;
+  font-weight: 500;
+  white-space: nowrap;
+  color: color-mix(in srgb, var(--foreground) 87%, transparent);
+}
+.run-trigger[data-field=model] { max-width: 18em; flex-shrink: 3; }
+.run-trigger:is(:hover,[data-popup-open]), .run-option:is(:hover,:focus-visible) {
+  background: color-mix(in srgb, var(--foreground) 7%, transparent);
+  color: var(--foreground);
+}
+.run-menu {
+  max-height: min(356px, var(--available-height));
+  max-width: var(--available-width);
+  min-width: min(176px, var(--available-width));
+  display: flex;
+  flex-direction: column;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  padding: 5px;
+  font-size: 13px;
+  outline: none;
+  background: #f8f8faed;
+  box-shadow: inset 0 1px #fff4, 0 6px 25px #0002, 0 1px 4px #0002;
+  -webkit-backdrop-filter: blur(32px) saturate(160%);
+  backdrop-filter: blur(32px) saturate(160%);
+}
+.dark .run-menu { background: #323337f2; }
+.run-option { width: 100%; gap: 9px; max-width: 224px; }
+.run-option[aria-pressed=true] { color: var(--run-ink); background: color-mix(in srgb, var(--run-ink) 10%, transparent); }
+@container (max-width: 390px) {
+  .run-trigger { padding: 0 5px; gap: 3px; font-size: 12px; }
+}
+.run-agents {
+  display: flex;
+  flex-shrink: 0;
+  gap: 2px;
+  border-radius: 9px;
+  padding: 3px;
+  margin-bottom: 5px;
+  background: color-mix(in srgb, var(--foreground) 6%, transparent);
+}
+.run-agents button {
+  display: flex;
+  flex: 1;
+  gap: 5px;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 9px;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  border-radius: 7px;
+}
+.run-agents button[aria-pressed=true] { background: var(--background); box-shadow: 0 1px 3px #0002; }
+.run-menu:has(.run-agents) .run-option { max-width: none; }
+
+.run-fields.run-labelled {
+  flex-direction: column;
+  gap: 0;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  overflow: hidden;
+}
+.run-labelled .run-trigger[data-field] {
+  width: 100%;
+  max-width: none;
+  height: 44px;
+  padding: 0 12px;
+  border-radius: 0;
+  font-size: 13px;
+}
+.run-labelled .run-trigger + .run-trigger { border-top: 1px solid var(--border); }
+.run-labelled .run-trigger:focus-visible { outline-offset: -3px; }
+.direct-project { max-width: 14em; color: var(--muted-foreground); }
+.direct-project[data-selected=true] { color: var(--primary); background: color-mix(in srgb, var(--primary) 9%, transparent); }
+.quick-footer .direct-project { max-width: 10em; }
+@media (max-width: 740px) {
+  .quick-footer:has(.direct-project) { flex-wrap: wrap; gap: 5px; }
+  .quick-footer:has(.direct-project) .run-fields { order: 3; width: 100%; }
+  .quick-footer:has(.direct-project) .run-fields::before { display: none; }
+}

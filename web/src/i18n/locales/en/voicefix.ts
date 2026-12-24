@@ -1,0 +1,67 @@
+// English dictionary — key set must mirror zh/voicefix.ts (satisfies → 漏译编译报错).
+import type { Dict } from "../../types";
+import zh from "../zh/voicefix";
+
+const en = {
+  "vf.working": "AI cleaning up…",
+  "vf.doneToast": "AI cleaned up this voice item",
+  "vf.clean": "Transcript already clean — nothing to fix",
+  "vf.nothingToFix": "Nothing to fix in this transcript",
+  "vf.failToast": "Cleanup failed: {msg}",
+
+  "vf.errAria": "View AI cleanup error",
+  "vf.errBadgeTitle": "AI cleanup failed — tap for details and retry",
+  "vf.errTitle": "AI cleanup failed",
+  "vf.errDesc": "Raw transcript saved; only the cleanup step failed",
+  "vf.unknownErr": "Unknown error",
+  "vf.errMeta": "At {t} — retry usually works (transient network/model timeouts are common)",
+  "vf.retryBusy": "Cleaning…",
+  "vf.retryBtn": "Retry cleanup",
+
+  "vf.manualAria": "Run AI cleanup manually",
+  "vf.manualTitle": "AI cleanup unfinished — tap to run it on this transcript",
+
+  "vf.diffEdited": "Transcript · manually edited",
+  "vf.diffNoop": "AI cleanup (no changes)",
+  "vf.diffTitle": "AI cleanup diff",
+  "vf.diffDesc3": "Two diffs — what AI changed, and your manual edits after saving (red = before, green = after)",
+  "vf.diffDescNoop": "Model judged the transcript already clean — kept as-is",
+  "vf.diffDescAi": "Transcript cleaned by AI — red = removed from raw, green = after",
+  "vf.pathEdit": "Saved after editing",
+  "vf.pathDirect": "Saved on release",
+  "vf.tookMs": " · took {s}s",
+  "vf.rawToAi": "Raw → AI cleaned",
+  "vf.noChange": " (no changes)",
+  "vf.savedToNow": "At save → now (manual edits)",
+  "vf.editThis": "Edit item",
+  "vf.badgeAriaEdited": "View manual edit diff",
+  "vf.badgeAria": "View AI cleanup diff",
+  "vf.badgeTitleEdited": "Manually edited after saving — tap to see what changed",
+  "vf.badgeTitleNoop": "Cleaned — transcript was already clean (no changes)",
+  "vf.badgeTitle": "AI-cleaned — tap to compare raw vs cleaned",
+  "vf.noRecord": "No cleanup record for this item (cleaned on another device, or the record was purged)",
+
+  "vo.expand": "Open in Quick Capture",
+  "vo.keep": "Keep text",
+  "vo.confirmDiscard": "Discard",
+  "vo.title": "Voice note",
+  "vo.discard": "Discard recording",
+  "vo.pause": "Pause & review",
+  "vo.review": "Review transcript",
+  "vo.transcript": "Transcript",
+  "vo.type": "Type or resume recording…",
+  "vo.resume": "Resume",
+  "vo.insert": "Insert",
+  "vo.starting": "Starting microphone",
+  "vo.finishing": "Finishing transcript",
+  "vo.denied": "Allow microphone access for Collector and try again",
+  "vo.failed": "Check your microphone and connection, then try again",
+  "vo.interrupted": "Recording interrupted. Recognized text kept.",
+  "vo.empty": "No speech detected. Wait for listening to start, then speak.",
+  "vo.saveFailed": "Could not save. Check your transcript.",
+  "vo.dictate": "Dictate",
+  "vo.startSpeak": "Start speaking…",
+  "vo.listening": "Listening",
+} satisfies Record<keyof typeof zh, string> as Dict;
+
+export default en;

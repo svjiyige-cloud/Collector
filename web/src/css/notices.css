@@ -1,0 +1,343 @@
+/* Keep the viewer's single scrolling body and keyboard-safe footer. */
+.notice-dialog {
+  --pad: clamp(12px, 3vw, 18px);
+  --sheet: #f6f7f9;
+  --paper: white;
+  --hairline: color-mix(in srgb, var(--foreground) 10%, transparent);
+  width: min(680px, 100vw - 24px);
+  max-width: none;
+  background: var(--sheet);
+  border: 1px solid var(--edge);
+  border-radius: 20px;
+  box-shadow: inset 0 1px var(--glint), 0 24px 70px #06091233, 0 3px 10px #0609121c;
+}
+.dark .notice-dialog { --sheet: #1c1d20; --paper: #242529; }
+.notice-dialog > div:first-child {
+  padding: 14px var(--pad);
+  border-bottom: 1px solid var(--hairline);
+}
+.notice-dialog [data-slot="dialog-title"] { font-size: 17px; gap: 9px; }
+.notice-center [data-slot="dialog-title"] > svg { color: var(--primary); width: 18px; height: 18px; }
+/* 头部 ✕：选择器限定在**标题行**（头部第一个子行）——不能只写「头部里最后一个
+   button」，否则级别筛选条（标题行下的 toolbar 槽）的第 4 段也是某个父级的
+   :last-child，会被套上圆底 + faint 底色成一枚椭圆（2026-12-22 实测截图抓到）。 */
+.notice-dialog > div:first-child > div:first-child > button:last-child {
+  border-radius: 50%;
+  color: var(--muted-foreground);
+  background: var(--faint);
+}
+.notice-dialog > div:first-child > div:first-child > button:last-child:hover { color: var(--foreground); }
+.notice-single [data-slot="dialog-title"] .truncate { white-space: normal; overflow-wrap: anywhere; }
+.notice-unread {
+  flex-shrink: 0;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  font-weight: 450;
+  font-variant-numeric: tabular-nums;
+}
+/* 级别筛选条（2026-12-22 collector_c6d7c49c「给 collector 的系统通知增加筛选，
+   能快速筛出不同层级的通知」）：钉在通知中心标题行下（ViewerDialog toolbar
+   槽，不随列表滚动——已读回看累计数百张卡时滚到多深都一抬手能换级别）。
+   可见级别等宽分段控件：轨道 var(--faint)、选中滑块取本弹窗纸面色（settings-
+   segment 同语言）；滑块位移只动 transform（合成器友好——WebView 逐帧改布局
+   属性会撕裂）；级别图标恒语义色（异常玫红 / 警告琥珀 / 提示天蓝），与卡片
+   标头同一套。本弹窗在 sticky 上栽过（TopBar「吸顶滚动时上下微动」同源），
+   这里钉在壳的头部区、不进滚动容器。 */
+.notice-level {
+  position: relative;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(30px, auto);
+  padding: 2px;
+  background: var(--faint, var(--muted));
+  border-radius: 10px;
+}
+/* 最后一项消失后保留轨道高度，外层收拢时列表不跳动。 */
+.notice-level[aria-hidden="true"] { visibility: hidden; }
+.notice-level-thumb {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  left: 2px;
+  border-radius: 8px;
+  background: var(--paper);
+  box-shadow: inset 0 1px var(--glint), 0 1px 3px #0002;
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.notice-level button {
+  container: notice-tab / inline-size;
+  white-space: nowrap;
+  position: relative;
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 0;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted-foreground);
+  transition: color 150ms ease-out;
+}
+.notice-level button:hover, .notice-level button[aria-pressed="true"] { color: var(--foreground); }
+.notice-level button > svg { width: 14px; height: 14px; flex-shrink: 0; }
+/* 未读数使用等宽数字，选择和数值变动不推移文字。 */
+.notice-level-n {
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: color-mix(in srgb, var(--foreground) 65%, transparent);
+}
+.notice-dialog [data-ime-body] {
+  padding: var(--pad);
+  overscroll-behavior: contain;
+  overflow-anchor: none;
+}
+.notice-dialog [data-ime-footer] { background: var(--sheet); border-top: 1px solid var(--hairline); }
+.notice-dialog [data-ime-footer] > div { padding: 13px var(--pad); }
+.notice-dialog [data-ime-footer] button { border-radius: 9px; font-size: 13px; }
+.notice-item {
+  background: var(--paper);
+  padding: 15px var(--pad) 10px;
+  border: 1px solid var(--hairline);
+  border-radius: 14px;
+  box-shadow: 0 1px 2px #08091c08;
+  overflow-wrap: anywhere;
+}
+.notice-item[data-selected] { border-color: var(--primary); }
+.notice-item[data-read] { background: transparent; }
+.notice-meta { display: flex; align-items: center; gap: 6px; color: var(--muted-foreground); }
+.notice-meta > span { font-size: 12px; }
+.notice-title { margin-top: 9px; font-size: 16px; font-weight: 600; line-height: 1.5; }
+.notice-report { overflow-wrap: anywhere; }
+.notice-item .notice-report:not(:empty), .notice-focus + .notice-summary { margin-top: 9px; }
+.notice-report .animate-section-in > div { font-size: 14px; line-height: 1.65; }
+.notice-summary { color: color-mix(in srgb, var(--foreground) 30%, var(--muted-foreground)); }
+.notice-focus {
+  padding-left: 11px;
+  border-left: 2px solid var(--primary);
+  font-weight: 500;
+}
+.notice-focus > span {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--primary);
+  margin-bottom: 2px;
+}
+.notice-toggle {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  font-weight: 500;
+  min-height: 30px;
+  margin: 4px 0 -4px -2px;
+}
+.notice-toggle:hover, .notice-toggle[aria-expanded="true"] { color: var(--primary); }
+.notice-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
+.notice-detail { padding-top: 10px; }
+/* 通知正文外文块的机器译文（2026-12-24 collector_7dbeeac2「英文我咋看？还是要
+   翻译成中文啊！」）：译文紧跟在原块之后。独立段落里的原文让位成次级色——译文
+   才是给读者看的那一行（列表项内的原文没法单独选中，保持原色）；译文用所在
+   区域的字色（摘要在灰阶上就跟着灰），前置语言图标点明这是机器译文。 */
+.notice-report .notice-tr { display: block; margin-top: 3px; }
+/* inline-block：Tailwind v4 preflight 把 svg 设成 block，不覆盖的话图标会独占一行 */
+.notice-report .notice-tr-icon {
+  display: inline-block;
+  width: 13px;
+  height: 13px;
+  margin-right: 5px;
+  vertical-align: -2px;
+  color: var(--muted-foreground);
+}
+.notice-report p:has(+ p > .notice-tr) { margin-bottom: 0; color: var(--muted-foreground); }
+.notice-report .notice-tr-pending { color: var(--muted-foreground); }
+.notice-actions { margin-top: 13px; padding-top: 9px; border-top: 1px solid var(--hairline); }
+.notice-actions > div:first-child > button { border-radius: 7px; min-height: 29px; }
+.notice-actions .notice-follow, .notice-delete, .notice-ack {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 500;
+  gap: 5px;
+  padding: 0 9px;
+  color: var(--muted-foreground);
+  border: none;
+  background: transparent;
+}
+.notice-actions .notice-follow { margin-left: -6px; }
+.notice-actions .notice-follow > svg { width: 15px; height: 15px; }
+.notice-actions .notice-follow:is(:hover,[aria-expanded="true"]) { color: var(--primary); background: var(--faint); }
+/* 回复入口（2026-12-22 collector_f2c39629「像这种需要决策的反馈，为什么不直接在
+   collector 那边提供输入入口呢？方便我直接回复啊！」）：等用户决定/回复的通知，
+   chip 即行动号召——主色 + 淡底加粗，与「知道了」同量级；灰字「追问」没被认出
+   是入口是本条起因。已发送（data-sent）回到灰态勾。 */
+.notice-actions .notice-follow[data-reply]:not([data-sent]) {
+  color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 10%, transparent);
+  font-weight: 600;
+}
+.notice-actions .notice-follow[data-reply]:not([data-sent]):is(:hover,[aria-expanded="true"]) {
+  background: color-mix(in srgb, var(--primary) 18%, transparent);
+}
+.notice-delete:hover { color: var(--destructive); background: var(--faint); }
+.notice-ack { color: var(--foreground); background: var(--faint); }
+.notice-ack:hover { color: var(--primary); }
+.notice-dialog button:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+@media (max-width: 540px) {
+  /* 顶缘 4svh 只给顶缘锚定的通知中心（高度随已读折叠骤变）；单条弹窗居中
+     （notice.tsx 单条分支注释）——top 落到单条会连同 translateY(-50%) 一起
+     被顶出屏外 */
+  .notice-dialog { max-height: 92svh; border-radius: 16px; }
+  .notice-center { top: 4svh; }
+  .notice-item { border-radius: 12px; padding-top: 12px; }
+  .notice-title { font-size: 15px; }
+  .notice-dialog > div:first-child { padding-block: 10px; }
+  .notice-actions > div:first-child > button, .notice-toggle { min-height: 35px; }
+  /* 触屏档位加高到 34px（与弹窗内其余按钮同量级的可点面积） */
+  .notice-level { grid-template-rows: minmax(34px, auto); }
+}
+@media (max-width: 470px) {
+  .notice-level button { gap: 2px; padding-inline: 0; font-size: 11px; }
+}
+/* 按单个按钮可用宽度容纳图标；给两字标签、间隙和 1 / 2 / 99+ 计数留位。 */
+@container notice-tab (width < 68px) {
+  .notice-level button > svg { width: 12px; height: 12px; }
+}
+@container notice-tab (width < 62px) {
+  .notice-level button[data-digits="3"] > svg { display: none; }
+}
+@container notice-tab (width < 55px) {
+  .notice-level button[data-digits="2"] > svg { display: none; }
+}
+@container notice-tab (width < 48px) {
+  .notice-level button > svg { display: none; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .notice-toggle svg { transition: transform 150ms ease-out; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .notice-level-thumb, .notice-level-n, .notice-level button { transition-duration: 0.01ms; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .notice-dialog .animate-section-in { animation: none; }
+}
+
+/* 单条通知靠段距分组。键盘焦点单独保留，鼠标打开不突出关闭按钮。 */
+.notice-single > div:first-child, .notice-single [data-ime-footer], .notice-single .notice-actions {
+  border: 0;
+}
+.notice-single > div:first-child { padding-bottom: 0; }
+.notice-single [data-ime-body] { padding-block: 14px 4px; }
+.notice-single [data-ime-footer] > div { padding-block: 10px 14px; }
+.notice-single .notice-actions { margin-top: 10px; padding-top: 0; gap: 0; }
+.notice-single .notice-actions > div:first-child:not(:empty) { margin-bottom: 7px; }
+.notice-composer { background: var(--faint); }
+.notice-composer:focus-within { background: color-mix(in srgb, var(--primary) 7%, var(--faint)); }
+.notice-route { font-size: 12px; color: var(--muted-foreground); padding: 4px 6px; }
+.notice-composer button[aria-label]:not(:disabled).rounded-full {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+.notice-handoff { --pad: clamp(16px, 4vw, 24px); width: min(600px, 100vw - 24px); }
+.notice-handoff > div:first-child { padding-top: 18px; }
+.notice-handoff [data-slot="dialog-title"] { font-size: 19px; line-height: 1.45; }
+.notice-handoff [data-slot="dialog-title"] > svg { width: 18px; height: 18px; }
+.notice-handoff > div:first-child > div:nth-child(2) { padding-left: 27px; margin-top: 3px; }
+.handoff-level { margin-right: 10px; color: var(--destructive); font-weight: 550; }
+.handoff-report { line-height: 1.75; font-size: 14px; }
+.handoff-report p { white-space: pre-wrap; color: color-mix(in srgb, var(--foreground) 75%, var(--muted-foreground)); }
+.handoff-report p + p { margin-top: 8px; }
+.handoff-report strong { color: var(--foreground); margin-right: 10px; font-weight: 600; }
+.handoff-report h3 { font-size: 17px; margin-top: 17px; font-weight: 600; line-height: 1.5; }
+.handoff-replies { overflow-wrap: anywhere; }
+.handoff-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.handoff-options button {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  text-align: left;
+  padding: 13px 15px;
+  background: var(--paper);
+  border-radius: 13px;
+  transition: background-color 140ms ease-out;
+}
+.notice-item .handoff-options button, .notice-handoff .notice-composer { background: var(--faint); }
+.handoff-options button:is(:hover,:focus-visible) { background: color-mix(in srgb, var(--primary) 12%, var(--paper)); }
+.handoff-options button:active { background: color-mix(in srgb, var(--primary) 19%, var(--paper)); }
+.handoff-options button strong { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; font-size: 15px; font-weight: 600; color: var(--primary); }
+.handoff-options svg { flex-shrink: 0; }
+.handoff-options button span { font-size: 13px; line-height: 1.55; color: var(--muted-foreground); }
+.handoff-options button:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.handoff-tools, .handoff-tools button, .handoff-replies p { display: flex; align-items: center; gap: 6px; }
+.handoff-replies p { font-size: 14px; color: var(--primary); }
+.handoff-tools { justify-content: space-between; flex-wrap: wrap; color: var(--muted-foreground); font-size: 12px; margin: 7px 0; }
+.handoff-tools button { min-height: 32px; color: var(--foreground); padding: 0 7px; border-radius: 7px; }
+.handoff-tools button:hover { background: var(--faint); }
+.notice-handoff [data-ime-footer] button { color: var(--muted-foreground); }
+.notice-handoff [data-ime-footer] button:last-child { background: var(--faint); color: var(--foreground); }
+.notice-handoff [data-ime-footer] button:hover { background: var(--paper); color: var(--primary); }
+@media (max-width: 500px) {
+  .handoff-options { grid-template-columns: minmax(0, 1fr); gap: 7px; }
+  .handoff-options button { gap: 2px; padding: 10px 13px; }
+  .notice-handoff [data-slot="dialog-title"] { font-size: 17px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .handoff-options button, .notice-composer { transition: none; }
+}
+
+.handoff-gate { --paper: var(--muted); }
+.handoff-gate .handoff-replies { margin-top: 12px; }
+.handoff-gate button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.handoff-options button span, .handoff-report p { text-wrap: pretty; }
+
+/* 通知和 AI 备注共用详情按钮。键盘焦点用文字下划线，避免展开时出现方框。 */
+button.notice-toggle:focus,
+:is(.notice-dialog, .handoff-gate) button.notice-toggle:focus {
+  outline: none;
+}
+button.notice-toggle:focus-visible {
+  color: var(--primary);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  text-decoration-thickness: 2px;
+}
+
+/* 三行起步，自动折行和手动换行都扩展到七行，之后仅滚动输入内容。 */
+.notice-input {
+  display: block;
+  field-sizing: content;
+  resize: none;
+  line-height: 1.5;
+  padding-block: 0.375rem;
+  min-height: calc(4.5em + 0.75rem);
+  max-height: calc(10.5em + 0.75rem);
+  overflow-y: auto;
+}
+[data-nq-pop] .notice-input {
+  max-height: min(calc(10.5em + 0.75rem), var(--quote-height) - 7rem);
+}
+
+/* 报告里的钟点和日志字段分开排版，等宽数字让相邻行便于对读。 */
+.report-clock, .report-day {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--muted-foreground);
+  font-weight: 500;
+  font-size: .92em;
+}
+.report-day {
+  display: block;
+  margin-top: .7em;
+  font-size: .85em;
+  font-weight: 600;
+}
+.report-day + ul { margin-top: .25em; }
+.report-day + ul > li { list-style: none; margin-left: 0; }
+.report-day + ul > li > .report-clock:first-child,
+.report-day + ul > li > p:first-child > .report-clock:first-child { margin-right: .4em; }

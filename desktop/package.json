@@ -1,0 +1,19 @@
+{
+  "name": "desktop",
+  "private": true,
+  "version": "0.1.0",
+  "scripts": {
+    "tauri": "tauri",
+    "android:dev": "node scripts/sync-android-version.mjs && tauri android dev",
+    "android:build": "node scripts/sync-android-version.mjs && cd src-tauri/gen/android && ./gradlew clean -q >/dev/null 2>&1; cd ../../.. && tauri android build --target aarch64 --apk",
+    "ios:dev": "tauri ios dev",
+    "ios:build": "tauri ios build --target aarch64-sim"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2"
+  },
+  "dependencies": {
+    "@tauri-apps/plugin-clipboard-manager": "~2.3.3",
+    "@tauri-apps/plugin-updater": "~2.12.0"
+  }
+}

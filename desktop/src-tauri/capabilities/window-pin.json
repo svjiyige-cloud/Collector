@@ -1,0 +1,7 @@
+{
+  "identifier": "window-pin",
+  "description": "允许桌面主窗口及其副本切换置顶和调整窗口位置。",
+  "platforms": ["macOS", "windows", "linux"],
+  "windows": ["main", "main-[0-9]*"],
+  "permissions": ["core:window:allow-set-always-on-top", "core:window:allow-set-position"]
+}

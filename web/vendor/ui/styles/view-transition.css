@@ -1,0 +1,35 @@
+::view-transition-old(root) {
+	animation: none;
+}
+::view-transition-new(root) {
+	animation: vt-circle var(--circle-duration, 400ms) ease-in-out;
+}
+@keyframes vt-circle {
+	from {
+		clip-path: circle(0px at var(--circle-x, 50%) var(--circle-y, 50%));
+	}
+	to {
+		clip-path: circle(
+			var(--circle-r, 100vmax) at var(--circle-x, 50%) var(--circle-y, 50%)
+		);
+	}
+}
+
+/*
+ * View Transition 进行期间冻结页面所有 CSS transition。
+ *
+ * dark 切换时，成百上千个带 transition-colors 的元素（站点卡片 / logo / badge /
+ * dock / 按钮…）会同时开始颜色过渡，与 ::view-transition-new(root) 的
+ * clip-path circle 扩散动画（跑在主线程 paint 阶段）抢占主线程 → 扩散到中段
+ * 连续掉帧，视觉上表现为「扩散到一半停住，再跳到全部」。账号站点越多越明显。
+ *
+ * 冻结后这些元素直接呈现终态色，snapshot 捕获即是干净的新色，主线程只服务
+ * 扩散动画本身。动画结束（finished，含被 skip 的情况）后由 toggler 移除 class。
+ *
+ * 实测对照（注入 500 个 transition 节点）：无 freeze maxGap 50ms / 掉 6 帧，
+ * 加 freeze 后 33ms / 掉 1 帧。
+ */
+html.vt-freeze,
+html.vt-freeze * {
+	transition: none !important;
+}
