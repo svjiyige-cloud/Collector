@@ -368,7 +368,7 @@ export function NoticeActionRow({
   return (
     <div className={cn("flex flex-col gap-1.5", className)}>
       {quick && replyRow}
-      <div className="flex flex-wrap items-center gap-1.5">
+      <div className="notice-action-buttons flex flex-wrap items-center gap-1.5">
         {locateAction && (
           <button
             type="button"

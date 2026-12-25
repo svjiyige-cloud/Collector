@@ -157,7 +157,7 @@
 .notice-report p:has(+ p > .notice-tr) { margin-bottom: 0; color: var(--muted-foreground); }
 .notice-report .notice-tr-pending { color: var(--muted-foreground); }
 .notice-actions { margin-top: 13px; padding-top: 9px; border-top: 1px solid var(--hairline); }
-.notice-actions > div:first-child > button { border-radius: 7px; min-height: 29px; }
+.notice-actions > .notice-action-buttons > button { border-radius: 7px; min-height: 29px; }
 .notice-actions .notice-follow, .notice-delete, .notice-ack {
   display: inline-flex;
   align-items: center;
@@ -198,7 +198,7 @@
   .notice-item { border-radius: 12px; padding-top: 12px; }
   .notice-title { font-size: 15px; }
   .notice-dialog > div:first-child { padding-block: 10px; }
-  .notice-actions > div:first-child > button, .notice-toggle { min-height: 35px; }
+  .notice-actions > .notice-action-buttons > button, .notice-toggle { min-height: 35px; }
   /* 触屏档位加高到 34px（与弹窗内其余按钮同量级的可点面积） */
   .notice-level { grid-template-rows: minmax(34px, auto); }
 }
@@ -236,7 +236,7 @@
 .notice-single [data-ime-body] { padding-block: 14px 4px; }
 .notice-single [data-ime-footer] > div { padding-block: 10px 14px; }
 .notice-single .notice-actions { margin-top: 10px; padding-top: 0; gap: 0; }
-.notice-single .notice-actions > div:first-child:not(:empty) { margin-bottom: 7px; }
+.notice-single .notice-actions > .notice-action-buttons:not(:empty) { margin-bottom: 7px; }
 .notice-composer { background: var(--faint); }
 .notice-composer:focus-within { background: color-mix(in srgb, var(--primary) 7%, var(--faint)); }
 .notice-route { font-size: 12px; color: var(--muted-foreground); padding: 4px 6px; }
