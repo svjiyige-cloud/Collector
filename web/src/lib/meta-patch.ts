@@ -133,6 +133,7 @@ export function editMetaDelta(
 	});
 }
 
+import { showRouteEdit } from "./route-edit";
 import { localRows } from "./local-rows";
 const pendingRows = localRows<[string, StoredPatch]>(KEY, ([id])=>id, raw=>Object.entries(raw as Record<string,StoredPatch>));
 export function readMetaPatches(): Record<string, StoredPatch> {
@@ -158,6 +159,7 @@ export function queueMetaPatch(id: string, patch: MetaPatch | null | undefined):
 	if (!merged) return;
 	all[id] = { rev: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`, at: Date.now(), patch: merged };
 	writeMetaPatches(all);
+	if (merged.routeNow !== undefined) showRouteEdit(id, merged.routeNow);
 	void trackOnlineJob(flushMetaPatches()).catch(() => {});
 }
 
@@ -196,6 +198,29 @@ export async function flushMetaPatches(): Promise<{ applied: string[]; failed: n
 	}
 }
 
+// 手动直派优先。重读阶段的补丁可以跳过，已发出的写必须先落定，再取最新行。
+const directing = new Set<string>();
+const writing = new Map<string, Promise<unknown>>();
+export function beginDirect(ids: string[]) {
+	const queued = new Map(ids.map(id => [id, pendingRows.all().get(id)?.[1]]));
+	for (const id of ids) directing.add(id);
+	return {
+		patch: (id: string) => queued.get(id)?.patch,
+		ready: Promise.allSettled(ids.map(id => writing.get(id))),
+		finish(reserved: boolean) {
+			for (const id of ids) {
+				directing.delete(id);
+				if (!reserved) continue;
+				const current = pendingRows.all().get(id)?.[1];
+				if (current && current.rev !== queued.get(id)?.rev) continue;
+				if (current) pendingRows.remove(id);
+				showRouteEdit(id, false, true);
+			}
+			if (ids.some(id => pendingRows.all().has(id))) void trackOnlineJob(flushMetaPatches());
+		},
+	};
+}
+
 async function flushOnce(): Promise<{ applied: string[]; failed: number }> {
 	const all = readMetaPatches();
 	const now = Date.now();
@@ -212,12 +237,13 @@ async function flushOnce(): Promise<{ applied: string[]; failed: number }> {
 		for (const id of Object.keys(cur)) {
 			if (!all[id] && cur[id].at < now - MAX_AGE_MS) {
 				delete cur[id];
+				showRouteEdit(id);
 				touched = true;
 			}
 		}
 		if (touched) writeMetaPatches(cur);
 	}
-	const ids = Object.keys(all);
+	const ids = Object.keys(all).filter(id => !directing.has(id));
 	if (ids.length === 0) return { applied: [], failed: 0 };
 	const { post, mutate } = await projectTransport("meta-patch");
 	const latest = new Map<string, { metadata?: Record<string, unknown> | null }>();
@@ -231,15 +257,24 @@ async function flushOnce(): Promise<{ applied: string[]; failed: number }> {
 	const applied: string[] = [];
 	const missed: string[] = [];
 	for (const id of ids) {
+		if (directing.has(id) || pendingRows.all().get(id)?.[1].rev !== all[id].rev) continue;
 		const row = latest.get(id);
 		// 服务端还没有这行（新建内容还在离线队列里）——补丁等行到了再套
 		if (!row) {
 			missed.push(id);
 			continue;
 		}
-		await mutate([
-			{ op: "update", entity: "items", id, data: { metadata: applyMetaPatch(row.metadata, all[id].patch) } },
-		]);
+		// 直派占位或接单已落地时，不把排队的路由开关重新带回来。
+		const patch = { ...all[id].patch };
+		if (row.metadata?.agentDispatch)
+			delete patch.routeNow;
+		if (!isEmptyPatch(patch)) {
+			const write = mutate([
+				{ op: "update", entity: "items", id, data: { metadata: applyMetaPatch(row.metadata, patch) } },
+			]);
+			writing.set(id, write);
+			try { await write; } finally { writing.delete(id); }
+		}
 		applied.push(id);
 	}
 	// 清箱只动「自己这一轮读到的那一代」：期间若被别的窗口追加过新补丁，留着下一轮套
@@ -248,6 +283,7 @@ async function flushOnce(): Promise<{ applied: string[]; failed: number }> {
 	for (const id of applied) {
 		if (cur[id]?.rev !== all[id].rev) continue;
 		delete cur[id];
+		if (all[id].patch.routeNow !== undefined) showRouteEdit(id, all[id].patch.routeNow, true);
 		touched = true;
 	}
 	for (const id of missed) {
@@ -256,6 +292,7 @@ async function flushOnce(): Promise<{ applied: string[]; failed: number }> {
 		const misses = (all[id].misses ?? 0) + 1;
 		if (misses >= MAX_MISSES) {
 			delete cur[id];
+			showRouteEdit(id);
 			logDiag("meta-patch", `服务端始终没有 ${id}，补丁作废`, "warn");
 		} else cur[id] = { ...all[id], misses };
 		touched = true;
@@ -274,9 +311,17 @@ let flusherStarted = false;
 export function ensureMetaPatchFlusher(): void {
 	if (flusherStarted) return;
 	flusherStarted = true;
+	for (const [id, { patch }] of Object.entries(readMetaPatches()))
+		if (patch.routeNow !== undefined) showRouteEdit(id, patch.routeNow);
 	const kick = () => void trackOnlineJob(flushMetaPatches()).catch(() => {});
 	kick();
 	window.addEventListener("storage", (e) => {
+		if (e.key?.startsWith(KEY + ":row:")) {
+			const id = e.key.slice((KEY + ":row:").length);
+			const on = pendingRows.all().get(id)?.[1].patch.routeNow;
+			if (on !== undefined) showRouteEdit(id, on);
+			else if (!e.newValue) showRouteEdit(id);
+		}
 		if (e.key === KEY) kick();
 	});
 	window.addEventListener("online", kick);

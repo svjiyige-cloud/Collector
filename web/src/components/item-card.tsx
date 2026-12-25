@@ -62,6 +62,7 @@ import { RouteBadge } from "./route-assign";
 // 用户指示行内条（2026-10-29 collector_d15cffcf）：用户留的继续指示
 // （metadata.resumeNote）——卡片标题下直显内容，点开看全文
 import { ResumeNoteBadge } from "./resume-note-badge";
+import { useRouteEdit } from "@/lib/route-edit";
 import { routeBadgeOf } from "@/lib/route-mark";
 import { FollowUpThread } from "./follow-up-card";
 import { noticeFollowUpOf } from "@/lib/review-follow-up";
@@ -263,6 +264,7 @@ export function ItemCardBody({
   // 等待分拣阶段（routeNowBadgeOn——路由器健康时徽标只活几秒，SSE 秒级收走；
   // router 休眠/挂了它是「提交了但没人接」的唯一现场指示）。点击 = 撤回提交
   // （toast 带撤销）。退场不瞬时摘（UI 一律动画化）：useExitKeep + pill-leave
+  useRouteEdit(item.id, item.metadata?.routeNow === true);
   const routeNowLive = routeNowBadgeOn(item);
   const run = !routeNowLive && runningExecution(item);
   const routeNowKeep = useExitKeep(routeNowLive, 220);
@@ -611,7 +613,7 @@ export function ItemCardBody({
   // 标签行整体进出：只有稍后一枚徽标在撑这一行时才做——行里还有别的徽标，
   // 行不会消失，只需要徽标自己收拢
   const rowAnim = rowOthers ? null : deferKeep.leaving ? "out" : deferEnter ? "in" : null;
-  const rowOn = rowOthers || deferKeep.visible;
+  const rowOn = rowOthers || deferKeep.visible || routeNowKeep.visible;
   return (
     <div className={cn("collection-body flex min-w-0 flex-col gap-2", className)}>
       {followUp ? (
@@ -731,7 +733,7 @@ export function ItemCardBody({
               title={t("card.routeNowBadge.title")}
               onClick={(e) => {
                 e.stopPropagation();
-                releaseRouteNow(item);
+                if (routeNowLive) releaseRouteNow(item);
               }}
               className={cn(
                 "animate-pill-in inline-flex items-center gap-1 rounded-full border border-violet-500/30 bg-violet-500/10 py-0.5 pr-2 pl-1.5 text-[11px] leading-4 text-violet-600 dark:text-violet-400",

@@ -27,16 +27,17 @@ export async function projectTransport(label = "manual-project") {
 
 // The offline queue resolves before the server acknowledges. A takeover
 // needs an online lock and a fresh read before overwriting any routing data.
-export async function reserveDispatch(items: Item[]) {
+export async function reserveDispatch(items: Item[], pendingWrite?: Promise<unknown>) {
   const { mutate, post } = await projectTransport();
   const ids = items.map(it => it.id);
   const release = await acquireDispatchLock(ids, mutate);
   try {
+    await pendingWrite;
     const fresh = await post("query", { query: { items: { $: { where: { id: { $in: ids } }, limit: ids.length } } } });
     const latest = new Map<string, Item>((fresh.data?.items ?? []).map((row: Item) => [row.id, row]));
     for (const it of items) {
       const row = latest.get(it.id);
-      if (!row || !canDirect(row) || row.metadata?.routeNow !== true || row.ownerUid !== it.ownerUid)
+      if (!row || !canDirect(row) || (row.ownerUid ?? null) !== (it.ownerUid ?? null))
         throw new Error("changed");
     }
     return { release, mutate, latest };

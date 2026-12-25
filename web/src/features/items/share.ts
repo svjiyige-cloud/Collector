@@ -1,3 +1,5 @@
+import { applyMetaPatch, beginDirect } from "@/lib/meta-patch";
+import { routeEdit } from "@/lib/route-edit";
 import { reserveDispatch } from "@/lib/reserve-dispatch";
 import { runOverlayDispatchJob, type OverlayDispatchJob } from "@/lib/overlay-dispatch";
 import { canDirect, directBase, projectName } from "@/lib/direct-project";
@@ -511,7 +513,7 @@ export async function saveDirectProject(opts: {
 	// 接管要先联网加锁重读，占位写得等它——这段窗口里用户改的内容先落本地
 	// 队列（只送内容字段，不碰路由键），接管失败时编辑成果不跟着丢（旧实现
 	// 内容只在占位 op 里，接管失败 = 内容无声丢失）。
-	if (row?.metadata?.routeNow && !opts.overlayJob && contentChanged(row, data))
+	if (row && (row.metadata?.routeNow || routeEdit(id)) && !opts.overlayJob && contentChanged(row, data))
 		void db.transact(db.tx.items[id].update(contentOf(data)));
 	if (opts.overlayJob) return dispatchProjectBatch([item], project, execution, data, opts.overlayJob);
 	void dispatchProjectBatch([item], project, execution, data);
@@ -549,19 +551,23 @@ async function dispatchProjectBatchInner(items: Item[], name: string, override?:
 		return false;
 	}
 	for (const it of items) sendingProjects.add(it.id);
-	const routing = items.filter(it => it.metadata?.routeNow === true);
+	const routing = items.filter(it => it.metadata?.routeNow === true || routeEdit(it.id));
+	const takeoverGate = routing.length ? beginDirect(routing.map(it => it.id)) : null;
 	let reservation: Awaited<ReturnType<typeof reserveDispatch>> | undefined;
 	try {
-		if (routing.length) {
-			reservation = await reserveDispatch(routing);
+		if (takeoverGate) {
+			reservation = await reserveDispatch(routing, takeoverGate.ready);
 			items = items.map(it => {
 				const row = reservation!.latest.get(it.id);
 				if (!row) return it;
-				return save ? { ...row, ...save, metadata: { ...it.metadata, ...row.metadata } } : row;
+				const patch = takeoverGate.patch(it.id);
+				const metadata = patch ? applyMetaPatch(row.metadata, patch) : row.metadata;
+				return save ? { ...row, ...save, metadata: { ...it.metadata, ...metadata } } : { ...row, metadata };
 			});
 		}
 	} catch {
 		for (const it of items) sendingProjects.delete(it.id);
+		takeoverGate?.finish(false);
 		toast.error(tr("run.reserveFailed"));
 		return false;
 	}
@@ -615,6 +621,7 @@ async function dispatchProjectBatchInner(items: Item[], name: string, override?:
 		if (save) upsertIntoSnapshot({ ...row0.it, ...save, shareToUid: share, claimed: true, metadata: row0.metadata });
 		// 提前返回：在途占用与条目锁在此收尾（下方 try/finally 管不到这条路）
 		for (const it of items) sendingProjects.delete(it.id);
+		takeoverGate?.finish(true);
 		if (reservation) void reservation.release().catch(() => {});
 		// 菜单排序计数在移交时刻记（乐观；只影响浮层自己菜单的置顶顺序）
 		bumpProjDispatchCount(name, items.length);
@@ -633,6 +640,7 @@ async function dispatchProjectBatchInner(items: Item[], name: string, override?:
 	try {
 		await write(({ metadata }) => ({ ...save, shareToUid: share, claimed: true, metadata }), true);
 		reserved = true;
+		takeoverGate?.finish(true);
 		const r = await postAgentDispatch({
 			execution,
 			cwd: `${MAC_AGENT_CWD}${name}`,
@@ -651,6 +659,7 @@ async function dispatchProjectBatchInner(items: Item[], name: string, override?:
 		toast.success(tr(items.length === 1 ? "ed.share.projDispatched" : "ed.share.batchProjDispatched", { name, n: items.length }));
 		return true;
 	} catch (e) {
+		if (!reserved) takeoverGate?.finish(false);
 		if (reserved) void write(({ it, base }) => {
 			const takeover = (save || it.metadata?.routeNow === true) && !it.metadata?.router;
 			return {

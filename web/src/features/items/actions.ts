@@ -29,6 +29,7 @@ import {
 } from "./projects";
 import { memberAvatarDom } from "@/components/member-avatar";
 import { noticeOf } from "@/lib/notice";
+import { routeEdit } from "@/lib/route-edit";
 import { queueMetaPatch } from "@/lib/meta-patch";
 import {
   dispatchWhereText,
@@ -797,7 +798,7 @@ export function routeNowApplies(item: RouteNowItem): boolean {
  *  路由器健康时该徽标只活几秒（SSE 秒级收走）；router 休眠/挂了它是唯一的
  *  「提交了但没人接」现场指示。 */
 export function routeNowBadgeOn(item: RouteNowItem): boolean {
-  return routeNowOn(item) && canDirect(item) && routeMarkOf(item.metadata) == null;
+  return (routeEdit(item.id) ?? routeNowOn(item)) && canDirect(item) && routeMarkOf(item.metadata) == null;
 }
 
 /** 提交给路由 Agent：置 routeNow + **作废旧判定痕迹**（曾判留箱的条目
@@ -820,6 +821,13 @@ export function markRouteNow(item: Pick<Item, "id" | "metadata">, execution?: Ag
 /** 撤回「交给路由 Agent」：摘键（toast 带撤销——误点一下不至于把提交弄丢）。
  *  路由器已收走（router 痕迹已落）的条目走不到这里（徽标/菜单口径已收）。 */
 export function releaseRouteNow(item: Pick<Item, "id" | "metadata" | "claimed">) {
+  if (routeEdit(item.id) === true) {
+    queueMetaPatch(item.id, { routeNow: false });
+    toast.success(t("actions.routeNowReleased"), {
+      action: { label: t("actions.undo"), onClick: () => queueMetaPatch(item.id, { routeNow: true }) },
+    });
+    return;
+  }
   if (!routeNowOn(item)) return;
   const prev = item.metadata ?? {};
   const next = { ...prev };
