@@ -90,6 +90,11 @@
 .quick-head button svg { width: 16px; height: 16px; stroke-width: 1.75; }
 .quick-head button:last-child svg { width: 17px; height: 17px; }
 .quick-writing .tiptap { caret-color: var(--run-ink); }
+.quick-writing .tiptap:has(.img-wrap) {
+  padding-bottom: 8px;
+  padding-inline: 2px;
+  margin-inline: -2px;
+}
 .quick-writing .tiptap p.is-editor-empty:first-child::before {
   font-weight: 400;
   font-size: 17px;

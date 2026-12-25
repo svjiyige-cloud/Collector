@@ -589,6 +589,7 @@ export function QuickCapture({ main }: { main?: MainCapture }) {
             " min-h-20 max-h-64 overflow-y-auto outline-none text-[15px] leading-6 [&_p]:my-0 [&_p]:min-h-5 [&>p:first-child]:font-medium [&_h1]:my-0 [&_h1]:text-xl [&_h1]:font-semibold [&_h1]:tracking-tight [&_h2]:my-0 [&_h2]:text-sm [&_h2]:font-semibold [&_h3]:my-0 [&_h3]:text-sm [&_h3]:font-semibold [&_a]:text-primary [&_a]:underline [&_blockquote]:border-border [&_blockquote]:border-l-2 [&_blockquote]:pl-3 [&_blockquote]:text-muted-foreground [&_code]:rounded [&_code]:bg-muted [&_code]:px-1 [&_code]:py-0.5 [&_code]:font-mono [&_code]:text-xs [&_ol]:list-decimal [&_ol]:pl-7 [&_ul]:list-disc [&_ul]:pl-5 [&_pre]:max-h-60 [&_pre]:overflow-x-auto [&_pre]:overflow-y-auto [&_pre]:rounded-md [&_pre]:bg-muted [&_pre]:p-2 [&_pre_code]:bg-transparent [&_pre_code]:p-0 [&_strong]:font-semibold",
         },
         ...imageEditorProps(() => editorRef.current),
+        scrollMargin: 8,
         // 复制出口（2026-11-20 collector_92a15239「直接选中 copy 不要 md 链接
         // 格式——命令就应该是纯命令」）：codeBlock 纯代码优先，其余 md 序列化
         // 后链接拍平（stripLinkMd）——`[text](href)` 复制成显示文本，其他 md
@@ -2078,6 +2079,22 @@ export function QuickCapture({ main }: { main?: MainCapture }) {
             "quick-writing cursor-text px-1 pt-2" +
             (listening || hist.caretOff ? " voice-caret-off" : "")
           }
+          onLoadCapture={(e) => {
+            // 恢复草稿和图片换源不经过 insertImages。等骨架移除后只跟随图下首行的光标。
+            const img = e.target;
+            if (!(img instanceof HTMLImageElement)) return;
+            requestAnimationFrame(() => {
+              const ed = editorRef.current;
+              if (!ed || ed.isDestroyed || !ed.view.hasFocus() || !ed.state.selection.empty) return;
+              const line = img.closest(".img-wrap")?.nextElementSibling;
+              const anchor = window.getSelection()?.anchorNode;
+              if (!anchor || !line?.contains(anchor)) return;
+              const bounds = ed.view.dom.getBoundingClientRect();
+              const caret = ed.view.coordsAtPos(ed.state.selection.head);
+              if (caret.bottom > bounds.bottom - 8 || caret.top < bounds.top)
+                ed.view.dispatch(ed.state.tr.scrollIntoView());
+            });
+          }}
           onClick={(e) => {
             // 点到图片 → lightbox（放大/裁剪），不抢焦点（抢焦点会收 IME）
             imgViewerClick(e);

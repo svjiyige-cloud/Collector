@@ -8,7 +8,7 @@ import {
 } from "lucide-react";
 import { useT } from "@/i18n";
 import { activeCatSuggestOf, dismissCatSuggest, suggestCats } from "@/lib/cat-suggest";
-import { askSearchWords, exploreNowWords, triggerWordsOf, TRIGGER_CATS } from "@/lib/cat-triggers";
+import { aliasTarget, askSearchWords, exploreNowWords, triggerWordsOf, TRIGGER_CATS } from "@/lib/cat-triggers";
 import { QUESTION_CAT, EXPLORE_CAT, SCHEDULE_CAT, TODO_CAT, LINK_CAT, REMIND_CAT } from "@/lib/cats";
 import { filterMentionCandidates, hasAgentIntent } from "@/features/items/mention-targets";
 import { cancelledMentionTokens } from "@/lib/quick-mention";
@@ -45,6 +45,9 @@ type Entry = {
   detail?: string; action?: () => void; match?: string;
 };
 function entries(p: Props, lang: string, t: (key: string) => string, query: string, categoriesOnly: boolean): Entry[] {
+  // 完整自定义分类已由 CatHintBar 确认，回车不能再被同名命令（如 /agent）截走。
+  // 系统触发词仍按保存时的别名优先级处理。
+  if (query && !aliasTarget(query) && p.cats.some(cat => cat.toLowerCase() === query)) return [];
   // Honor customized trigger words. Only insert aliases recognized by the parser.
   const alias = (words: string[], preferred?: string) => lang === "en"
     ? (preferred && words.includes(preferred) ? preferred : words.find(w => /^[a-z]/i.test(w))) ?? words[0]

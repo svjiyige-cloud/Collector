@@ -17,8 +17,12 @@
 // - : ? ! 不做松邻接（kind: patrol、exit=0? 这类记号保持原样）。
 // - . → 。 仅前邻中文（含 markup 穿越）且后邻非字母/数字/点/连字符
 //   （排除版本号 0.29.9 与省略号…）。
-// - ( ) 配对：`(` 判转后其配对 `)` 一并转；孤立 `)` 仅**紧邻**前中文时转
-//   ——markdown 链接 `](url)中文` 的 `)` 永不转。
+// - ( ) 配对：`(` 判转后其配对 `)` 一并转；反过来右括号已转或本就是全角 `）`
+//   （括号里有中文）而配对的 `(` 没转时，`(` 一并转——只转一半会留下
+//   「4004(Chrome 在用）」（2026-12-25 collector_9b177c81 值守补：存量通知里
+//   55 处半边括号）。全角括号也入账，作者手写的「(…）」「（…)」同样配平；嵌套
+//   各记各的。markdown 链接 `](url)` 的括号整体原样；孤立 `)`（本行没有配对
+//   的括号）仅**紧邻**前中文时转。
 // 代码语义保护：fence 代码块整行、行内 code span、http(s):// URL 原样。
 // 幂等：产物是中文标点自身，再跑一遍不变。
 
@@ -69,8 +73,9 @@ const URL_STOP = /[\s\p{Script=Han}「」『』（）“”"’']/u;
 function normalizeLine(line: string): string {
   let out = "";
   let i = 0;
-  // 已转 `（` 的待配对记账（只需判空弹栈）
-  let openParens = 0;
+  // 括号配对记账：每个左括号（半角或全角）记它落在 out 的位置、是否已转、是否
+  // markdown 链接 `](`。嵌套各记各的（只数「已转的 (」个数会分不清层级）。
+  const parens: { index: number; converted: boolean; link: boolean }[] = [];
   while (i < line.length) {
     const c = line[i]!;
     // 行内 code span：`…` 整段原样（未闭合到行尾同样原样）
@@ -85,7 +90,23 @@ function normalizeLine(line: string): string {
     // URL：到空白/中文/引号为止原样——URL 里的 :/?/#&= 都在保护区内
     if (URL_AT.test(line.slice(i, i + 8))) {
       let j = i;
-      while (j < line.length && !URL_STOP.test(line[j]!)) j++;
+      // 链接目标 [t](https://…) 的收尾 `)` 不在 URL_STOP 里，会被原样段一并带走——
+      // 链接左括号那条记账随之作废（就地弹出）：留着会被本行后面落单的 `)` 当成
+      // 自己的配对，贴着汉字也不转（2026-12-25 collector_9b177c81 值守补）。
+      // 产出不变，只纠记账；URL 里成对的括号按深度跳过。
+      let inLink = parens[parens.length - 1]?.link === true;
+      let depth = 0;
+      while (j < line.length && !URL_STOP.test(line[j]!)) {
+        if (inLink && line[j] === "(") depth++;
+        else if (inLink && line[j] === ")") {
+          if (depth > 0) depth--;
+          else {
+            parens.pop();
+            inLink = false;
+          }
+        }
+        j++;
+      }
       out += line.slice(i, j);
       i = j;
       continue;
@@ -111,18 +132,22 @@ function normalizeLine(line: string): string {
       // 「diff:说明」式词条句读与记号冒号形式上不可分，句读是主流形态
       // （用户抱怨的正是它），记号形态由源头写对（code span 包住）解决。
       out += isCjk(prev) || isCjk(next) ? (c === ":" ? "：" : c === "?" ? "？" : "！") : c;
-    } else if (c === "(") {
+    } else if (c === "(" || c === "（") {
       // markdown 链接 `[t](url)` / `![a](src)` 的 `(` 前邻必是 ]——不转
-      if (isCjk(prev) || (isCjk(next) && prev !== "]") || cjkBefore(out)) {
-        openParens++;
-        out += "（";
-      } else out += "(";
-    } else if (c === ")") {
-      if (openParens > 0) {
-        openParens--;
+      const link = c === "(" && prev === "]";
+      const converted = c === "（" || isCjk(prev) || (isCjk(next) && !link) || cjkBefore(out);
+      parens.push({ index: out.length, converted, link });
+      out += converted ? "（" : "(";
+    } else if (c === ")" || c === "）") {
+      const typed = c === "）"; // 作者自己写的全角右括号
+      const open = parens.pop();
+      if (open?.link) out += c; // 链接目标整体原样
+      else if (open?.converted) out += "）";
+      else if (open && (typed || isCjk(prev))) {
+        // 括号里有中文（右括号前邻中文，或右括号已是全角）：配对的 `(` 一并转，不留半边
+        out = out.slice(0, open.index) + "（" + out.slice(open.index + 1);
         out += "）";
-      } else if (isCjk(prev)) out += "）";
-      else out += ")";
+      } else out += (typed || isCjk(prev)) ? "）" : ")"; // 孤立右括号：本行没有配对的左括号
     } else if (c === ".") {
       out += cjkBefore(out) && !TOKEN.test(next ?? "") && next !== "." ? "。" : c;
     } else out += c;

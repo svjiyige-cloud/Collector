@@ -178,7 +178,12 @@ export async function insertImages(
         } else {
           const pos = state.selection.from
           tr.insert(pos, [img, paragraph.create()])
-          tr.setSelection(TextSelection.create(tr.doc, pos + img.nodeSize))
+          // 块图会拆开段落，pos + 1 可能仍在上段。按实际插入的图定位下方首行。
+          tr.mapping.maps.at(-1)?.forEach((_a, _b, from, to) => {
+            tr.doc.nodesBetween(from, to, (node, at) => {
+              if (node === img) tr.setSelection(TextSelection.near(tr.doc.resolve(at + node.nodeSize)))
+            })
+          })
         }
         // 滚动跟随插入点（quick-sheet 插图在文末 = 滚到底看到图——FAB/浮层/
         // 主编辑器粘贴三路共用此函数，2026-09-27 用户定案与浮层行为对齐）
