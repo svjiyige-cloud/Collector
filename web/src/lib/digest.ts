@@ -1,3 +1,4 @@
+import { digestHeader } from "../../shared/ai-prompts";
 // ─── 日/周/月总结（2026-10-28 路由派发需求）───
 // 每天起床（本地 06:00 后）首次打开 Collector 全屏弹「昨日总结」；周一弹
 // 上周周报（聚合上周各日总结）、每月 1 号弹上月月报（聚合周报）。展示层在
@@ -365,26 +366,10 @@ export function digestPrompt(
   locale: Locale
 ): string {
   const S = secTitles(scope.kind, locale);
-  const head = [
-    `为个人知识库 Collector 生成${digestRangeLabel(scope.kind, scope.start, scope.end, locale)}的${translate(locale, `digest.kind.${scope.kind}`)}。只依据下方数据，不要编造窗口外的事实。`,
-    "",
-    "输出要求：",
-    // 空分区省略 + 数据表格（2026-10-28 collector_4075362a）：Agent 交付/
-    // 待办无数据不出「（无）」占位整区省略；数据一览用 Markdown 表格对齐
-    `- Markdown，二级标题（## 开头）：${S.overview} 与 ${S.data} 恒有；${S.agent} / ${S.todo} 无数据则整个省略（不输出该标题，也不要「${L(locale, "none")}」占位；「到期提醒：无」「暂无待办」这类空话一行都不要写——整块直接消失）`,
-    // 段落顺序（2026-11-23 collector_84af66db「优先显示数据一览」）：数据
-    // 区置顶——打开先看数字，叙事区（速览/交付/待办）排后一会儿再看
-    `- 段落顺序：${S.data} 最前，其后 ${S.overview}、${S.agent}、${S.todo}`,
-    `- ${S.overview}：3-6 条要点，概括该时段整体活动与脉络`,
-    `- ${S.agent}：逐项列出（**标题** + 一句话结论）`,
-    `- ${S.todo}：到期提醒与手动完成事项`,
-    // 数据区只出表格（2026-10-30 collector_6f7187d0）：来源/日期由前端组件
-    // 可视化（DigestSourceBars / 弹窗头部），AI 再写文本行只会重复
-    `- ${S.data}：只输出 Markdown 表格（表头 ${L(locale, "created")} / ${S.agent} / ${L(locale, "done")} / ${L(locale, "categorized")} / ${L(locale, "due")}，一行计数），不加来源、日期等其他行`,
-    `- ${locale === "en" ? "Write in English" : "用简体中文"}；语气简明，不堆砌客套`,
-    "",
-    "【数据】",
-  ].join("\n");
+  const head = digestHeader(
+    digestRangeLabel(scope.kind, scope.start, scope.end, locale) + translate(locale, `digest.kind.${scope.kind}`),
+    S, [L(locale, "created"), S.agent, L(locale, "done"), L(locale, "categorized"), L(locale, "due")], locale === "en"
+  );
   const data = childText
     ? `${childText}\n\n${translate(locale, "digest.prompt.totals")}：\n${statsDataText(st, locale)}`
     : statsDataText(st, locale);

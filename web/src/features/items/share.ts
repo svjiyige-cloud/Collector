@@ -1239,14 +1239,8 @@ export function langNameOf(code: string): string {
 	}
 }
 
-/** AI 回执哨兵（发送/收件两侧共用：内容已是目标语言时不落译文）。 */
-export const NO_TRANSLATE = "NO_TRANSLATE";
-
-/** 翻译调用识别标记（worker /api/ask 靠它切换纯翻译 system——2026-11-02
- *  collector_ce7c0b59「收到了」翻车：翻译复用答疑通道，system 的答疑角色 +
- *  末尾界面语言强指令让模型对短内容自作主张回了段解释当译文。worker 侧
- *  同款常量做 startsWith 匹配，改这里必须同步 web/worker/ask.ts）。 */
-export const TRANSLATE_MARK = "[机器翻译任务]";
+import { NO_TRANSLATE, TRANSLATE_MARK, translationRequest } from "../../../shared/ai-prompts";
+export { NO_TRANSLATE, TRANSLATE_MARK };
 
 /** 译文结构代次（2026-11-07 collector_a81ab210「不要全部挤在同一行，放到
  *  同一段里边」）：v2 = 段落结构保留版 prompt 的产物；v3 = 术语表版（2026-11-21
@@ -1257,30 +1251,9 @@ export const TRANSLATE_MARK = "[机器翻译任务]";
  *  worker share-tr-write 只透传不校验，数字约定两侧同步（同 TRANSLATE_MARK 模式）。 */
 export const TR_STRUCT_V = 3;
 
-/** 翻译 prompt（发送/收件两侧共用一份口径）。⚠️ 严格执行翻译（2026-11-02
- *  collector_ce7c0b59 用户定案「不要看我回什么内容，要严格执行翻译」）：
- *  无论内容是什么（哪怕是「收到了」这种确认语）都必须原样翻译——模型不
- *  判断「这值不值得翻」，唯一豁免 = 内容已是目标语言（哨兵/源头预判）。
- *  段落结构一一对应（2026-11-07 collector_a81ab210）：译文渲染走 markdown
- *  （单换行不分段），模型合并段落 = 挤成一大段不可读——明确逐段对应 +
- *  段间空行（worker translateSystem 同口径）。 */
+// The gateway owns the common translation instructions, including v3 terms and paragraph boundaries.
 export function translatePrompt(content: string, targetLang: string): string {
-	const name = langNameOf(targetLang);
-	return (
-		`${TRANSLATE_MARK}把分隔线后的全部内容原样翻译成${name}。` +
-		"这是一次机器翻译任务，不是对话：无论内容是什么（单词、短语、感叹、确认语、对话片段），" +
-		"都必须严格执行翻译——禁止解释、禁止回答内容、禁止要求补充信息；" +
-		"保留 markdown 结构与代码块，并严格保留原文的段落与换行结构：原文分成几段/" +
-		"几个列表项/几行，译文就保持几段——逐段对应翻译，段落之间用一个空行分隔，" +
-		"禁止把多段合并挤成一行或一段。只输出译文，不要任何前后缀。" +
-		// 术语表（2026-11-21 collector_5e47373d「Collector 不要翻译，这是应用
-		// 的名称」「翻译成收集箱，而不是收件箱」）：应用名是专名保留原文；
-		// inbox 概念中文名定死「收集箱」。与 worker ask.ts translateSystem 同口径
-		"术语表（必须遵守）：应用与产品名是专有名词，保留原文不翻译——Collector 一律" +
-		"保留为 Collector，禁止意译成采集器/收集器/收藏家之类；Collector 应用里的 inbox" +
-		"功能中文名是「收集箱」——译成中文时必须用「收集箱」，禁止用「收件箱」。" +
-		`如果内容本身已经是${name}，只输出：${NO_TRANSLATE}\n\n---\n\n${content.slice(0, 6000)}`
-	);
+	return translationRequest(content, langNameOf(targetLang));
 }
 
 /** 翻译并写回（fire-and-forget；发送链调用，不 await）。 */
