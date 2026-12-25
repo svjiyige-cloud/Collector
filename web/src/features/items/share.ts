@@ -15,7 +15,7 @@ import { upsertIntoSnapshot } from "@/lib/snapshot";
  * 行 shareSeenAt，成员端 = 自己的命名空间行——收件横幅/跨端同步见
  * features/main/shared-banner.tsx）。
  */
-import { dispatchBrief, existingProject, newProject, collectorBrief, agentBrief } from "@/lib/dispatch-brief";
+import { dispatchBrief, existingProject, newProject, agentBrief } from "@/lib/dispatch-brief";
 import { trackOnlineJob } from "@/lib/online-jobs";
 import { openDispatchExecution } from "./dispatch-execution";
 import { DEFAULT_EXECUTION, PROJECT_EXECUTION, executionOf, groupByExecution, type AgentExecution } from "@/lib/agent-execution";
@@ -145,7 +145,7 @@ export interface MemberRow {
 // 实现（镜像读写/默认值）挪 mention-targets.ts（纯 localStorage 轻模块，
 // quick-mention 读侧共用），此处 re-export 保持调用方 import 不动。
 export type { AgentTarget } from "./mention-targets";
-import { pvAgentTarget, TEAM_AGENT_ALIAS, COLLECTOR_AGENT_ALIAS, MAC_AGENT_ALIAS, MAC_AGENT_CWD } from "./mention-targets";
+import { pvAgentTarget, TEAM_AGENT_ALIAS, MAC_AGENT_ALIAS, MAC_AGENT_CWD } from "./mention-targets";
 import { DEFAULT_AGENT_CWD as MAIN_AGENT_CWD } from "./mention-targets";
 import { postAgentDispatch } from "@/lib/agent-dispatch";
 export { DEFAULT_AGENT_TARGETS } from "./mention-targets";
@@ -236,17 +236,6 @@ async function registerAgentSchedule(
 	);
 }
 
-// ── @collector 问答派发（2026-11-04 collector_87ecdde3「@collector，然后和
-//    collector agent 交互，这个 agent 能调用工具，获取 collector 里边的任意
-//    数据，然后回答，或触发动作」）──
-// 与 @agent 派活同一通道家族，但语义是**问答/轻动作**：任务书要求 agent 用
-// collector MCP 工具查数据或执行动作，答案写回条目 metadata.agentChat
-// （status:"answered" + reply；历史行可能带 status:"paused"），前端右上角浮窗消费
-// （features/main/agent-chat-pop.tsx），随后静默 resolve（待阅不收问答——
-// 答案在 agentChat.reply，不写 ai_note）。
-// 落点：owner → gw 公共通道（本地优先：Mac 在线投 Mac、离线 hong1，cwd=
-// collector 项目）；成员 → 自己的私有 Agent（未配 toast 拦截，同 @agent
-// 语义）。失败条目保持普通条目（不标记），用户内容无损。
 
 // ── @mac 直派 Mac 新项目（2026-11-04 collector_162a93ca「支持 @mac 直接
 //    派发给本地的 mac 执行。这个场景固定是在本地的 ~/.p/projects/ 目录下
@@ -286,6 +275,7 @@ async function dispatchMacAgent(
 		const r = await postAgentDispatch({
 			execution,
 			cwd: MAC_AGENT_CWD,
+			assignment: { ids: [item.id], project: "mac", create: true },
 			text: macBrief(item),
 			device: "mac",
 		});
@@ -405,6 +395,7 @@ async function dispatchProjectAgent(
 			// 任务书自建；既有形态 cwd = 项目目录本身，cchive 反映射直达）
 			execution,
 			cwd: create ? MAC_AGENT_CWD : target.cwd?.trim() || `${MAC_AGENT_CWD}${name}`,
+			assignment: { ids: [item.id], project: name, create },
 			text: projectBrief(item, { name, create }),
 			device: "mac",
 		});
@@ -599,6 +590,7 @@ async function dispatchProjectBatchInner(items: Item[], name: string, override?:
 			reserved: { shareToUid: share, claimed: true, metadata: row0.metadata },
 			args: {
 				execution, cwd: `${MAC_AGENT_CWD}${name}`,
+				assignment: { ids: [row0.it.id], project: name, create: false },
 				text: projectBrief(row0.it, { name, create: false }), device: "mac",
 			},
 			final: {
@@ -644,6 +636,7 @@ async function dispatchProjectBatchInner(items: Item[], name: string, override?:
 		const r = await postAgentDispatch({
 			execution,
 			cwd: `${MAC_AGENT_CWD}${name}`,
+			assignment: { ids: items.map(it => it.id), project: name, create: false },
 			text: items.length === 1 ? projectBrief(items[0], { name, create: false }) : projectBatchBrief(items, { name }),
 			device: "mac",
 		});
@@ -766,80 +759,6 @@ export async function openProjectDispatchMenu(
 	);
 }
 
-/** @collector 问答派发（dispatchAgent 的 collector 分支落地处）。 */
-async function dispatchCollectorAgent(
-	item: Pick<Item, "id" | "title" | "body" | "source" | "metadata">
-): Promise<void> {
-	const execution = executionOf(item.metadata) ?? DEFAULT_EXECUTION;
-	// owner 判定用**数据面权威口径** isAdmin()（app-ticket claims 的 role，
-	// 平台 owner/admin → "admin"）：platformRole 字段在登录链只初始化空串、
-	// 从未回填（loadAuth()?.platformRole === "owner" 恒 false——别用）
-	const isOwner = isAdmin();
-	let key = "";
-	let where = "";
-	try {
-		if (isOwner) {
-			// owner：gw 公共通道（本地优先）——与 @agent 泛指派活同款落点
-			const r = await postAgentDispatch({ execution, cwd: MAIN_AGENT_CWD, text: collectorBrief(item) });
-			key = r.key;
-			where = r.where;
-		} else {
-			// 成员：自己的私有 Agent（未配拦截——自己的服务器是唯一合法落点）
-			const cfg = await fetchPvConfigCached().catch(() => null);
-			if (!cfg?.configured) {
-				toast.error(tr("ed.share.pvNotConfigured"));
-				return;
-			}
-			const base = GW_URL ? ticketEndpoint(GW_URL) : "";
-			const args = {
-				execution,
-				// ~ 展开通用落点（2026-11-07 collector_dce3716c：成员服务器上
-				// owner 视角绝对路径不存在 → 「Mac 离线」假报错）
-				cwd: PV_AGENT_CWD,
-				text: collectorBrief(item),
-				device: cfg.name || "agent",
-			};
-			const res = await fetch(`${base}/api/pv-agent/dispatch`, {
-				method: "POST",
-				headers: { "Content-Type": "application/json", Authorization: `Bearer ${gwToken()}` },
-				body: JSON.stringify({ op: "dispatch", args }),
-				signal: AbortSignal.timeout(30_000),
-			});
-			const r = (await res.json().catch(() => ({}))) as {
-				ok?: boolean;
-				data?: { key?: string; where?: string };
-				error?: string;
-				message?: string;
-			};
-			if (!res.ok || !r.ok || !r.data?.key)
-				throw new Error(r.error ?? r.message ?? `HTTP ${res.status}`);
-			key = r.data.key;
-			where = r.data.where ?? "";
-		}
-		db.transact(
-			db.tx.items[item.id].update({
-				// 问答条目 = 任务流量口径（agent: 前缀；不进「已发送」消息视图，
-				// 与 @agent 派活同族——处理中留在工作面，agent 销账后退场）
-				shareToUid: agentShareValue(COLLECTOR_AGENT_ALIAS),
-				metadata: dropPersonalOnShare(
-					{
-						...(item.metadata ?? {}),
-						agentChat: { status: "dispatched", at: Date.now(), key, where },
-					},
-					agentShareValue(COLLECTOR_AGENT_ALIAS)
-				),
-			})
-		);
-		toast.success(tr("ed.share.collectorDispatched"));
-	} catch (e) {
-		toast.error(
-			tr("ed.share.collectorFailed", {
-				msg: e instanceof Error ? e.message : tr("ed.share.channelDown"),
-			})
-		);
-	}
-}
-
 /** 派活入口：登记进 online-jobs（lib/online-jobs）——⌘N 多窗保存后要等这类
  *  联网序列跑完才销毁，否则占位已落、派发与终态被拦腰斩断。 */
 export function dispatchAgent(
@@ -865,10 +784,6 @@ async function dispatchAgentInner(
 		toast.error(tr("ed.execution.macOnly"));
 		return;
 	}
-	// ── @collector 问答分流（2026-11-04 collector_87ecdde3）：内置问答 Agent
-	//    走独立任务书/回写协议（答案进 metadata.agentChat，右上角浮窗消费），
-	//    不吃定时意图分流（周期诉求由任务书兜底段自判转定时）。
-	if (target?.collector) return dispatchCollectorAgent(item);
 	// ── @mac 直派分流（2026-11-04 collector_162a93ca）：定向投 Mac 本机、
 	//    projects 根开新项目会话——不吃定时意图分流（@mac 语义就是立即开
 	//    新项目，周期诉求走 @agent 的定时分流）。
@@ -1221,7 +1136,7 @@ export function sendTo(item: Item, to: string) {
 // 译成**收件人的语言**（此前硬编码英文——印尼/多语成员只能拿到英文）挂
 // 条目 metadata.translations[<收件人 uid>]——收件人点开条目即见双语
 // （Editor 收件只读态渲染，见 Editor.tsx）。内容语言交给模型判断：已是
-// 目标语言则回 NO_TRANSLATE 不落译文。翻译复用 /api/ask 非流式
+// 目标语言则回 NO_TRANSLATE 不落译文。翻译复用 /api/content 非流式
 // （OpenRouter 代理，模型走 ask 默认）；失败静默（原文照达，无译文——
 // 收件端还有本地兜底翻译，见 share-translate.ts）。
 
@@ -1284,8 +1199,8 @@ export async function translateForRecipient(
 	// 误显；展示层 translationDiffers 是第二道防线，这里断源）
 	if (langMatchesContent(target, content)) return;
 	try {
-		const { askAI } = await import("@/lib/ask");
-		const { answer } = await askAI(translatePrompt(content, target));
+		const { generateContent } = await import("@/lib/content");
+		const { answer } = await generateContent(translatePrompt(content, target));
 		// 译文==原文（模型对已是目标语言的内容会复述而非回哨兵）→ 不落假译文
 		if (!answer.trim() || answer.trim() === NO_TRANSLATE || answer.trim() === content) return;
 		// 译文书写系别与目标不符（2026-11-02 collector_ce7c0b59：模型没执行翻译、
@@ -1544,7 +1459,7 @@ export async function openShareMenu(item: Item, x: number, y: number, onSent?: (
 				onSent?.();
 				// @发送自动翻译（2026-10-25）：收件人常用语言非中文且内容含
 				// 中文 → 后台译文挂条目（收件人点开见双语）；LLM 调用保留
-				// HTTP（/api/ask 代理），译文写回照旧 transact
+				// HTTP（/api/content 代理），译文写回照旧 transact
 				void translateForRecipient(item, m);
 			},
 		});

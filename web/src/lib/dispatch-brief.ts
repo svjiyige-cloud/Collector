@@ -1,1 +1,1 @@
-export { existingProject, newProject, dispatchBrief, collectorBrief, agentBrief } from "../../shared/taskbook.mjs";
+export { existingProject, newProject, dispatchBrief, agentBrief } from "../../shared/taskbook.mjs";

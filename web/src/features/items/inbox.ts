@@ -19,7 +19,6 @@
 import type { Item } from "@/lib/realtime";
 import { isNoticeItem, isNoticeFollowUpItem } from "@/lib/notice";
 import { isDecisionItem } from "@/lib/decision";
-import { isAgentChatItem } from "@/lib/agent-chat";
 import { isSharedInItem } from "./shared-in";
 import { isAgentForwardedItem, isRecalledSentItem, isSentItem } from "./sent";
 import { isProjectItem } from "./projects";
@@ -36,12 +35,6 @@ export function isOffInboxItem(it: Item): boolean {
 		isSentItem(it) ||
 		isRecalledSentItem(it) ||
 		isAgentForwardedItem(it) ||
-		// @collector 问答会话消息（2026-11-21 collector_80475ce9「要专门显示，
-		// 而不是放到收集箱当中」）：问答是会话流量不是收集内容——专属显示面
-		// = 右上角浮窗（agent-chat-pop/agent-float：处理中指示 + 未读答案 +
-		// 历史回看区）；不会丢——q 搜索/ids 点名仍可达，弹窗 AgentAnswerBlock
-		// 完整回看。路由器 isCandidate 的 shareToUid 排除天然不收捡它们。
-		isAgentChatItem(it) ||
 		// 公共项目收集箱条目（2026-11-14 collector_12346555 多收集箱）：桶是
 		// 独立收集箱——自己的推送同样移出首页（「我的收集箱」与「公共项目的
 		// 收集箱」是并列关系），专属入口 = logo 菜单「公共项目」视图

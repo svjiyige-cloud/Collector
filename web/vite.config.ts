@@ -72,12 +72,8 @@ export default defineConfig({
       "/api/logo": "http://localhost:8788",
       // dev Jev 自动归类（同 gw-server，OPENROUTER_API_KEY 在服务端）
       "/api/classify": "http://localhost:8788",
-      // dev 分类描述自学习（2026-10-06，glm-5.3-flash 样本归纳）
-      "/api/cat-learn": "http://localhost:8788",
-      // dev 学习模型列表（每周更新）
-      "/api/learn-models": "http://localhost:8788",
-      // dev 疑问条目 AI 问询（2026-10-06，chat completions 答疑）
-      "/api/ask": "http://localhost:8788",
+      "/api/ai-models": "http://localhost:8788",
+      "/api/content": "http://localhost:8788",
       // dev 决策卡片（2026-11-23 collector_21fe5580 cc 提问协议）：gw-server
       // 透传线上 gw worker（answer 端点鉴权双轨 + 读回-合并-写都在线上）
       "/api/decision": "http://localhost:8788",

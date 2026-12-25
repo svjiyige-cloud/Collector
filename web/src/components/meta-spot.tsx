@@ -98,7 +98,7 @@ export function MetaInfoSpot({
   const auto = meta?.autoCat;
   const voiceFixedAt = typeof meta?.voiceFix?.at === "number" ? meta.voiceFix.at : null;
   const { updated_at: updatedAt, resolvedAt } = item as Pick<Item, "updated_at" | "resolvedAt">;
-  // 分类来源口径与 manualSamplesOf（学习语料判定）一致：显式 catOrigin 优先，
+  // 分类来源口径与 manualSamplesOf一致：显式 catOrigin 优先，
   // 旧数据推断（autoCat.cat 命中当前分类 = AI 归的，否则手工）
   const conf = typeof auto?.conf === "number" ? ` · ${Math.round(auto.conf * 100)}%` : "";
   // 无分类且无 AI 归类历史 → null 整行不渲染（2026-10-31 collector_685b9659

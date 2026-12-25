@@ -9,7 +9,6 @@ export function existingProject(name: string): string;
 export function newProject(name?: string): string;
 export function dispatchBrief(items: Item[], source: string, scene?: string): string;
 export function agentBrief(item: Item): string;
-export function collectorBrief(item: Item): string;
 export function reviewBrief(item: Item, instruction: string, project: string): string;
 export const QUOTE_HEADER: string;
 export const REPLY_HEADER: string;

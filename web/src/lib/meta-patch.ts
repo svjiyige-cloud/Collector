@@ -114,7 +114,7 @@ function tidyPatch(p: MetaPatch): MetaPatch | null {
 /**
  * 编辑已有条目时「本次要改的 metadata」——四个保存面（桌面 quick 召回、移动
  * 端 sheet 编辑 / 召回、主窗编辑器）同一口径：
- * - `set`：提醒、分类来源、待办、今日、疑问 / 探索选项、执行设置等增量键；
+ * - `set`：提醒、分类来源、待办、今日、探索选项、执行设置等增量键；
  * - `defer`：`/稍后` token（一律永久稍后）；
  * - `routeTouched`：拨过「交给路由 Agent」开关——开 = 置位、关 = 摘键；交代
  *   出去（sent）时不带路由键（协作流量不在路由视野）；

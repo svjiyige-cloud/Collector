@@ -34,8 +34,7 @@
       // sessionStorage 是 per-window 的：桌面主窗设置的偏好要被 quick 小窗（独立
       // WebView）看到，必须落在 localStorage；storage 事件跨同 origin 窗口广播，
       // 常驻待命的 quick 因此能即时跟随主窗切换。
-      // 快捷输入小窗（#/quick）、待办浮窗（#/todo-float，2026-10-19）与
-      // Agent 回答浮窗（#/agent-float，2026-11-04）例外：
+      // 快捷输入小窗（#/quick）、待办浮窗（#/todo-float）例外：
       // 透明窗口圆角卡片，背景必须保持透明。
       // Android app 同款约束：Activity 窗口是 translucent（悬浮球唤起的快捷
       // 浮层要透出原应用）——html 底色保持透明；但 body 不能在这里一并置透
@@ -52,7 +51,6 @@
           var quick =
             location.hash.indexOf("#/quick") === 0 ||
             location.hash.indexOf("#/todo-float") === 0 ||
-            location.hash.indexOf("#/agent-float") === 0 ||
             location.hash.indexOf("#/toast-float") === 0;
           var readPref = function () {
             // 手动偏好只认 sessionStorage（本窗口会话内有效，重启自动消失

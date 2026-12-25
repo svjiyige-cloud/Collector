@@ -3,7 +3,6 @@
 // 背景：settings 表是全端热订阅表（useSetting 的 {settings:{}}），但它同时
 // 收纳了四类**大 value 行**——MCP 审计 auditLog（实测 225KB）、AI 总结
 // digest:<scope>（300KB+）、设备遥测 deviceLog:<id>:<win>（350KB+）、
-// 分类学习 learnLog（30KB）、语音日志 voiceLog。全表 268 行 1.14MB，经中转
 // （~100KB/s）仅 init 就 11s+，且任何毒瘤行更新（设备 2 分钟心跳、MCP 每
 // 次审计写）都挤占增量帧带宽——noticeSeen/noticeReadBefore 这类**几 KB 的
 // 已读水位小帧排在 225KB 帧后面**，Android 主窗「Mac 已读、手机一分钟才
@@ -23,7 +22,6 @@
 /** 日志/报告类固定键（大 value，定点消费：设置页诊断面板按需订阅）。 */
 export const TELEMETRY_SETTING_KEYS: readonly string[] = [
   "auditLog", // MCP 工具意图审计（实测 226KB）
-  "learnLog", // 分类描述自学习样本日志（30KB）
 ]
 
 /** voiceLog（12KB）与词表同量级，不按毒瘤处理——留白名单常驻焐热
@@ -41,10 +39,7 @@ export const TELEMETRY_SETTING_PREFIXES: readonly string[] = [
  * u:<uid>: 命名空间换算与共用行（release/releaseMcp/routerStatus/teamAgent）
  * 归并由 settings.ts 的行集换算统一做（settingRowId）。 */
 export const SETTING_KEYS: readonly string[] = [
-  "agentChatIndicator",
   "agentTargets",
-  "askAuto",
-  "askSeenAt",
   "autoCat",
   "autoCatThreshold",
   "autoRunEnabled",
@@ -60,14 +55,6 @@ export const SETTING_KEYS: readonly string[] = [
   "floatingBall",
   "importRelocate",
   "importSeparator",
-  "learnCheckConf",
-  "learnCheckN",
-  "learnGap",
-  "learnMin",
-  "learnModel",
-  "learnOnFix",
-  "learnPrompt",
-  "learnSamples",
   "linkClick",
   "memberAliases",
   "newShortcut",

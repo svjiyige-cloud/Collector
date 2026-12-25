@@ -60,7 +60,7 @@ const PARK_KEEP = 2;
 // - 快照与墓碑/回收站（snapshot.ts/trash.ts）
 // - 图片与旧 outbox（editor-images/outbox 迁移）+ 语音延迟同步的 hold 槽
 // - settings 镜像（useSetting 的 localStorage 副本——词表/热词/开关镜像）+
-//   学习模型白名单镜像
+//   AI 模型白名单镜像
 // - 各记账水位（提醒/发给我的/疑问已看/AI 归类/自动派发）——键
 //   内容全是旧账号条目的 id
 // - quick 草稿与历史（旧账号的输入内容）
@@ -76,14 +76,13 @@ const DATA_KEYS = [
   "collector:shared-seen",
   "collector:notice-seen-pending",
   "collector:notice-read-before-pending",
-  "collector:askSeen",
   "collector:autoCat:lastSeen",
   "collector:autoRun:seen",
   "collector:memberMentions",
   "collector:draft",
   "collector:draft-quick",
   "collector:quick-stash", // /草稿 暂存栈（2026-11-07）：本机搁置的草稿属账号数据，切号同弃
-  "collector:learnModels:v4",
+  "collector:aiModels:v4",
   // 只读分享身份的本地草稿（2026-11-20）：按域停放/还原——切回只读身份草稿
   // 还在，且绝不串到其他账户（只读快照/草稿隔离是需求红线）
   "collector:ro-draft",

@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from "react";
-import { syncDescChanges, type CatDesc } from "./cat-learn";
+import { syncDescChanges, type CatDesc } from "./category-descriptions";
 import { useSetting } from "@/lib/settings";
 import { useRecords } from "./state-records";
 

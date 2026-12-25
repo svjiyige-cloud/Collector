@@ -3,17 +3,17 @@ import { useImperativeHandle, useLayoutEffect, useRef, useState, type ComponentT
 import { useEditorState, type Editor } from "@tiptap/react";
 import {
   AtSign, Bell, Bot, CalendarCheck, CalendarClock, CheckSquare, Clock3, Compass, CornerDownLeft,
-  Folder, FolderPlus, Globe, Hash, HelpCircle, History, ImagePlus, Link, ListRestart, NotebookPen, Paperclip, Pin,
+  Folder, FolderPlus, Hash, History, ImagePlus, Link, ListRestart, NotebookPen, Paperclip, Pin,
   Radio, Repeat2, Route, Send, Settings2, SlidersHorizontal, Timer,
 } from "lucide-react";
 import { useT } from "@/i18n";
 import { activeCatSuggestOf, dismissCatSuggest, suggestCats } from "@/lib/cat-suggest";
-import { aliasTarget, askSearchWords, exploreNowWords, triggerWordsOf, TRIGGER_CATS } from "@/lib/cat-triggers";
-import { QUESTION_CAT, EXPLORE_CAT, SCHEDULE_CAT, TODO_CAT, LINK_CAT, REMIND_CAT } from "@/lib/cats";
+import { aliasTarget, exploreNowWords, triggerWordsOf, TRIGGER_CATS } from "@/lib/cat-triggers";
+import { EXPLORE_CAT, SCHEDULE_CAT, TODO_CAT, LINK_CAT, REMIND_CAT } from "@/lib/cats";
 import { filterMentionCandidates, hasAgentIntent } from "@/features/items/mention-targets";
 import { cancelledMentionTokens } from "@/lib/quick-mention";
 import { modPrefix } from "@/lib/platform";
-import { CollectorLogo, TeamLogo } from "./mention-icon";
+import { TeamLogo } from "./mention-icon";
 import { AgentLogo } from "./agent-logo";
 import type { Picker } from "./agent-execution";
 
@@ -65,15 +65,12 @@ function entries(p: Props, lang: string, t: (key: string) => string, query: stri
     add("tasks", "loop", t("cmd.loop"), Repeat2, "/loop ", "/loop 5m …  》" + t("cmd.project"));
     if (!DEFER_ARCHIVED) add("notes", "defer", t("cmd.defer"), Clock3, "/稍后 ", "/稍后 14:20 …");
     add("notes", "draft", t("cmd.draft"), NotebookPen, lang === "en" ? "/draft " : "/草稿 ", t("cmd.stash"));
-    add("notes", "ask", t("cmd.question"), HelpCircle, word(QUESTION_CAT), t("cmd.ask"));
-    add("notes", "search", t("cmd.online"), Globe, word(QUESTION_CAT) + alias(askSearchWords()) + " ", t("cmd.search"));
     add("notes", "link", t("cmd.link"), Link, word(LINK_CAT), t("cmd.bookmark"));
     add("notes", "recurring", t("cmd.repeat"), ListRestart, t("cmd.daily") + " ", t("cmd.repeatExample"));
     add("notes", "holiday", t("cmd.holiday"), CalendarClock, t("cmd.holidayWord") + " ", t("cmd.holidayExample"));
     add("tasks", "explore", t("cmd.explore"), Compass, word(EXPLORE_CAT), t("cmd.research"));
     add("tasks", "now", t("cmd.now"), Radio, word(EXPLORE_CAT) + (alias(exploreNowWords()) || "现在") + " ");
     add("tasks", "delay", t("cmd.delay"), Timer, "~", t("cmd.delayExample"));
-    add("tasks", "collector", "Collector", CollectorLogo, "@collector ", "@collector");
     for (const agent of ["codex", "claude"] as const) {
       add("tasks", agent, agent === "codex" ? "Codex" : "Claude Code", agent, "@agent ",
         t("cmd.agent"), () => p.onAgent(agent));
@@ -83,7 +80,7 @@ function entries(p: Props, lang: string, t: (key: string) => string, query: stri
     add("tasks", "effort", t("cmd.effort"), SlidersHorizontal, "", t("cmd.depth"), () => p.onPicker("effort"));
     // Surface only targets the existing mention resolver permits for this user.
     for (const target of filterMentionCandidates(query)) {
-      if (target.collector || target.kind === "member" || (!query && target.proj)) continue;
+      if (target.kind === "member" || (!query && target.proj)) continue;
       const token = "@" + target.token;
       add("tasks", token, token, target.kind === "team" ? TeamLogo : Send, token + " ", target.name || (target.proj ? t("cmd.local") : t("cmd.team")), undefined, query);
     }

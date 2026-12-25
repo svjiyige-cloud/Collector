@@ -23,7 +23,6 @@ import { cancelledMentionTokens, mentionEnterPick, QuickMention } from "@/lib/qu
 import { CatHintBar } from "@/components/cat-hint-bar";
 import { TaskExecutionFields, useProjectExecution } from "@/components/agent-execution";
 import { RouteAgentRow } from "@/components/route-agent-row";
-import { ASK_CATEGORY, askOptsMeta, askSearchOf } from "@/lib/ask";
 import { exploreNowMeta } from "@/lib/explore";
 import { WhenHintBar } from "@/components/when-hint-bar";
 import { QuickDelay, cancelledDelayOf } from "@/lib/delay-deco";
@@ -226,9 +225,6 @@ export const QuickSheet = memo(function QuickSheet({
   //    字段原则）。sheetCat 是可切状态，initCat 是打开时的落点 ──
   const initCat = activeEditing?.mode === "new" ? (activeEditing.cat ?? null) : null;
   const [sheetCat, setSheetCat] = useState<string | null>(initCat);
-  /** 归入疑问时的联网选择（2026-10-27 collector_05fa4c36：默认不联网，分类
-   *  提示行里可开——AskSearchRow 渲染于 CatHintBar，保存时并入 metadata.askOpts）。 */
-  const [askSearch, setAskSearch] = useState(false);
   /** 归入探索时的立即触发选择（2026-11-02 collector_269f99a5：默认关；
    *  CatHintBar 的 `/探索` 提示行/chip 落点=探索 时可开，保存时写
    *  explore.status=requested 即时派发）。编辑态 chip 落点被 gate 成 null
@@ -653,9 +649,6 @@ export const QuickSheet = memo(function QuickSheet({
     // 被大条目 parse 卡一下（老问题，用户明确接受「其他时候都还行」）；
     // 首开变快走 QuickEntry 的 idle chunk 预热，不再拿打开时序换。
     setSaved(false);
-    // 联网选择：编辑态显示条目留档（缺省 = 不联网）；新建每次从「不联网」起
-    // （2026-10-27 collector_05fa4c36 用户定案）
-    setAskSearch(item ? askSearchOf(item) : false);
     // 「交给路由 Agent」开关：编辑态显示条目现状（routeNow 留档）、多开层
     // 恢复的召回绑定用绑定内快照，新建从「关」起（2026-12-13
     // collector_4d4fcfc4）；touched 一并复位——没拨过就不碰键（见状态声明）
@@ -940,7 +933,7 @@ export const QuickSheet = memo(function QuickSheet({
     // @ 了用户，那就不要识别时间了」）——dueAt 不写（新建连带不自动归「提醒」，
     // 编辑不动原 dueAt），与 QuickWhen 装饰短路同口径
     const sent = mentionSent(mention);
-    const { title, body: bodyIn, tags, category: inlineCat, newCats, askSearch: askTok, exploreNow: exploreTok, todo: todoTok, today: todayTok, loop, projectPush, defer } = parseInput(
+    const { title, body: bodyIn, tags, category: inlineCat, newCats, exploreNow: exploreTok, todo: todoTok, today: todayTok, loop, projectPush, defer } = parseInput(
       mdOut,
       categories,
       // skip = 分类取消集 ∪ 推送取消集（QuickCat/QuickPush 点击取消，名字
@@ -1031,7 +1024,7 @@ export const QuickSheet = memo(function QuickSheet({
     if (direct) {
       const destination = cat.category;
       if (sent || projRow || projectPush || loop || todoTok || defer ||
-          destination === ASK_CATEGORY || destination === EXPLORE_CAT || destination === SCHEDULE_CAT ||
+          destination === EXPLORE_CAT || destination === SCHEDULE_CAT ||
           parseDelayToken(mdOut, undefined, cancelledDelayOf(editorRef.current))) {
         toast.error(t("run.conflict"));
         return;
@@ -1048,10 +1041,6 @@ export const QuickSheet = memo(function QuickSheet({
     if (todoTok) noteCatUsed(TODO_CAT);
     // 编辑态 metadata 增量（dueAt 联动 + catOrigin）：有值才带（恒送空对象
     // 会把 claimedBy/dismissedBy 等整列洗掉）；dueMeta 已 spread prev 保其他键
-    // 归入疑问 = 自动问询的联网选择留档（2026-10-27 collector_05fa4c36：
-    // 默认不联网，分类提示行里可开；`/疑问 联网` 参数词 collector_73102211
-    // 恒意图联网，与开关取或；watcher 照 askOpts 发请求）
-    const askMeta = cat.category === ASK_CATEGORY ? askOptsMeta(askSearch || askTok) : {};
     // 立即探索（2026-11-02 collector_269f99a5「编辑框触发探索归类时允许立即
     // 触发」）：提示行开关/`/探索 现在` 参数词 → 保存即写 requested，路由
     // SSE 订阅探索分类行秒级唤醒派发；编辑态只有显式 token 才落探索落点
@@ -1076,7 +1065,6 @@ export const QuickSheet = memo(function QuickSheet({
       ...execution.meta,
       ...(due ?? {}),
       ...(cat.category ? cat.meta : {}),
-      ...askMeta,
       ...expMeta,
       ...(todoTok ? { todo: true } : {}),
       // `/今日`（2026-11-21 collector_019f9b06）：编辑/召回同生效——token 即
@@ -1210,7 +1198,6 @@ export const QuickSheet = memo(function QuickSheet({
               // 与调度体系双写打架——同 quick-capture 口径）
               ...(cat.category === SCHEDULE_CAT ? {} : (due ?? {})),
               ...cat.meta,
-              ...askMeta,
               ...expMeta,
               ...(todoTok ? { todo: true } : {}),
               // `/今日`（2026-11-21）：todo+todayAt 一并落（今日执行组）；
@@ -1498,7 +1485,6 @@ export const QuickSheet = memo(function QuickSheet({
         metadata: {
           ...(due ?? {}),
           ...cat.meta,
-          ...askMeta,
           ...expMeta,
           ...(men.shareToUid && { sharedAt: Date.now() }),
         },
@@ -1785,8 +1771,6 @@ export const QuickSheet = memo(function QuickSheet({
               const meta = { ...((item.metadata as Record<string, unknown> | undefined) ?? {}) };
               if (c) meta.catOrigin = { src: "manual", at: Date.now() };
               else delete meta.catOrigin;
-              // 归入疑问 = 联网选择随分类留档（2026-10-27 collector_05fa4c36）
-              if (c === ASK_CATEGORY) Object.assign(meta, askOptsMeta(askSearch));
               db.transact(
                 db.tx.items[item.id].update({
                   category: c,
@@ -1886,41 +1870,17 @@ export const QuickSheet = memo(function QuickSheet({
         {/* 分类提示行（2026-10-20 用户需求「触发时输入框下边提示一下」）：
             有生效 token 才渲染；编辑已有条目态（active gate 关）天然不显示；
             历史列表态一并隐藏（编辑器不可见，2026-10-24） */}
-        {/* chip 落点 = 疑问 时也提示联网开关（2026-10-27 collector_05fa4c36）：
-            新建态随保存写 metadata.askOpts；编辑态 chip 切分类是即时写库，
-            开关也即时落档案（保存路径不碰 category） */}
-        {/* 浮层同显（2026-10-27 collector_ececd136「浮层 sheet 分类触发怎么
-            没有提示」）：overlay 形态此前的 !overlay gate 撤除——hint bar 家族
-            （分类/时间/提及）条件渲染、无 token 不占行，基态容器
-            max-h-full overflow-y-auto 兜底；保存路径 askOpts 本就全形态生效 */}
         {!histOpen && (
           <CatHintBar
             editor={editor}
             cats={categories}
-            // 编辑已在疑问的条目时不重复提示（噪音）；编辑态把 chip 改到
-            // 疑问 = 真实重归类动作，才提示。探索同理收窄一层（2026-11-02
-            // collector_269f99a5）：编辑态 chip 落点=探索（已在/刚切）不给
-            // 立即触发开关——chip 切分类的即时归类走归类浮窗确认区（那里带
-            // 开关），已归类条目的触发入口是卡片徽标，不重复三份
             chipCat={
               item
-                ? item.category === ASK_CATEGORY || sheetCat === EXPLORE_CAT
+                ? sheetCat === EXPLORE_CAT
                   ? null
                   : sheetCat
                 : sheetCat
             }
-            askSearch={askSearch}
-            onAskSearchChange={(v) => {
-              setAskSearch(v);
-              // 编辑态 chip 是即时写库语义：开关也即时落档案（watcher 按
-              // 留档发请求；保存路径不碰 metadata 的 category 部分不受影响）
-              if (item)
-                db.transact(
-                  db.tx.items[item.id].update({
-                    metadata: { ...((item.metadata as Record<string, unknown> | undefined) ?? {}), ...askOptsMeta(v) },
-                  })
-                );
-            }}
             exploreNow={exploreNow}
             onExploreNowChange={setExploreNow}
           />

@@ -33,7 +33,7 @@ const settings: Dict = {
   "settings.group.upd.label": "版本更新",
   "settings.group.upd.desc": "检查 / 安装包管理",
   "settings.group.ai.label": "AI 能力",
-  "settings.group.ai.desc": "疑问解答 / 自动归类 / 派发",
+  "settings.group.ai.desc": "日报、周报和月报",
   "settings.group.voice.label": "语音",
   "settings.group.voice.desc": "AI 整理 / 优化记录",
   "settings.group.rec.label": "记录",
@@ -45,7 +45,6 @@ const settings: Dict = {
 
   // ─── 三级视图标题 ───
   "settings.sub.catLog": "归类记录",
-  "settings.sub.learnLog": "学习记录",
   "settings.sub.voiceLog": "语音优化记录",
   "settings.sub.updates": "更新包管理",
   "settings.sub.auditLog": "变更记录",
@@ -150,13 +149,11 @@ const settings: Dict = {
   "settings.index.updates": "更新包管理",
   "settings.index.autoCat": "自动归类",
   "settings.index.autoRun": "分类自动派发",
-  "settings.index.askAuto": "疑问自动解答",
   "settings.index.digestAuto": "总结自动弹出",
   "settings.index.voiceFix": "语音转写 AI 整理",
   "settings.index.voiceHotwords": "语音热词白名单",
   "settings.index.quickVoiceKey": "桌面语音按住键",
   "settings.index.catLog": "归类记录",
-  "settings.index.learnLog": "学习记录",
   "settings.index.voiceLog": "语音优化记录",
   "settings.index.chainRecord": "连续记录",
   "settings.index.saveSound": "保存提示音",
@@ -198,18 +195,16 @@ const settings: Dict = {
   "settings.index.updates.kw": "安装包 版本 COS R2 清理",
   "settings.index.autoCat.kw": "jev 置信度 分类 收集箱",
   "settings.index.autoRun.kw": "路由 派发 会话 cchive 项目 目录 agent 自动执行 跑",
-  "settings.index.askAuto.kw": "疑问 解答 问询 AI 自动 处理 联网 chatgpt 关闭 不处理",
   "settings.index.digestAuto.kw": "总结 日报 周报 月报 digest 弹窗 提醒 每天 关闭 不弹",
   "settings.index.voiceFix.kw": "语音 转写 asr 语气词 口误 纠正",
   "settings.index.voiceHotwords.kw": "语音 热词 专有名词 白名单 corpus 识别错",
   "settings.index.quickVoiceKey.kw": "语音 quick 桌面 按住 松开 space option 说话",
   "settings.index.catLog.kw": "判断 置信度 纠正",
-  "settings.index.learnLog.kw": "描述 模型 提示词 交叉验证",
   "settings.index.voiceLog.kw": "语音 asr 转写 整理 纠正 复制 copy",
   "settings.index.chainRecord.kw": "快录 保存 收起 sheet",
   "settings.index.saveSound.kw": "铃声 声音 叮 新建 音效",
   "settings.index.autoSpacing.kw": "空格 中英文 排版",
-  "settings.index.catTriggers.kw": "触发词 分类 疑问 问号 斜杠 trigger keyword question todo",
+  "settings.index.catTriggers.kw": "触发词 分类 斜杠 trigger keyword",
   "settings.index.remind.kw": "通知 due 时间 提前",
   "settings.index.remindAutoCat.kw": "提醒 时间 自动 归类 分类",
   "settings.index.remindDefAt.kw": "明早 9:30 默认 时刻 缺省 九点半 时间识别",
@@ -382,11 +377,8 @@ const settings: Dict = {
   "settings.ai.autoCat.desc":
     "新增条目由判断模型（Jev）自动挑分类——置信度 ≥{pct}% 才归入，没有合适的就留在收集箱。批量导入不参与，断网时先保存、联网后补分类",
   "settings.ai.autoCat.check": "新条目自动归类（不硬分，存疑留收集箱）",
-  "settings.ai.learnOnFix": "纠正后立即重学分类描述（拒绝/改派 AI 结果时）",
   "settings.ai.threshold": "置信度阈值（≥ 它才给归类建议）",
-  "settings.ai.learnModel": "学习模型（生成分类描述）",
   "settings.ai.catLog": "查看归类记录",
-  "settings.ai.learnLog": "学习记录",
   "settings.ai.autoRun.label": "分类自动派发",
   "settings.ai.autoRun.desc":
     "条目归入分类后（AI 建议确认 / 手动归类），按路由表自动在目标项目起 cchive 会话执行——任务书带条目原文与回写要求，Agent 干完把总结写回条目。仅桌面端派发（Mac 常驻即全天在线），手机 / 网页只读不派发",
@@ -404,10 +396,6 @@ const settings: Dict = {
   "settings.ai.autoRun.add": "添加路由",
   "settings.ai.autoRun.footer":
     "前缀覆盖子类（dev 含 dev/collector）；{hint}；设备别名留空 = Mac 在线投 Mac、离线走 hong1。同时在跑最多 3 个，失败 10 分钟后自动重试",
-  "settings.ai.askAuto.label": "疑问自动解答",
-  "settings.ai.askAuto.desc":
-    "关闭后，归入「疑问」分类的条目不再由 AI 后台自动解答——想拿去别处问（比如 ChatGPT）时用；条目照常归档疑问，随时可在问答面板手动「立即问一下」",
-  "settings.ai.askAuto.check": "归入疑问分类后自动 AI 解答（关闭 = 只归档不解答）",
   "settings.ai.digestAuto.label": "总结自动弹出",
   "settings.ai.digestAuto.desc":
     "关闭总结弹窗（无论用哪种方式关）会自动关掉这个开关，所有设备都不再自动弹。想看总结随时从顶栏菜单或设置首页打开；在这里重新打开后，次日起恢复每天早上自动弹",
@@ -470,13 +458,10 @@ const settings: Dict = {
   "settings.rec.autoSpacing.done": "已为 {n} 条现有条目优化排版",
   "settings.rec.autoSpacing.already": "现有条目已是规范排版",
   "settings.triggers.label": "快录触发词",
-  "settings.triggers.desc":
-    "输入框里 `/词` 直接归类；`？`/`?` 要与疑问触发词**组合**才进疑问（如 `？疑问 内容`，裸问号不触发）；词表内置中英双语，改动即时生效",
-  "settings.triggers.qmark": "启用 ？+触发词组合触发疑问（如 `？疑问`，裸 ？ 不算）",
+  "settings.triggers.desc": "输入「/触发词」指定分类。每个分类都可以自定义触发词。",
   "settings.triggers.words": "分类触发词（`/词` 归入对应系统分类）",
   "settings.triggers.auto": "自动归类词（正文出现该词即归入该分类并剥除——行首或空格后生效，删空＝停用）",
   "settings.triggers.todoHint": "待办是标记不是分类（条目进待办视图，不改分类归属）",
-  "settings.triggers.ask": "联网参数词（`/疑问 联网`、`？疑问 联网` 勾选联网问询）",
   "settings.triggers.explore": "立即探索参数词（`/探索 现在`、`、探索 马上` 勾选保存即派 Agent）",
   "settings.triggers.addPh": "添加…",
   "settings.triggers.reset": "恢复默认",
@@ -508,12 +493,6 @@ const settings: Dict = {
   "settings.noticeNotify.vibrate": "提醒震动",
   "settings.noticeNotify.popup": "应用内灵动岛横幅",
   "settings.noticeNotify.island": "系统灵动岛常驻（Android，未读期间）",
-  // @collector 问答（2026-11-04 collector_87ecdde3）：处理中指示开关
-  "settings.agentChat.label": "Collector agent（@collector）",
-  "settings.agentChat.desc": "输入框 @collector 提问或下指令——agent 用工具查你的收集库回答或执行动作，答案在右上角浮窗展示；「知道了」收掉，跨端同步。",
-  "settings.agentChat.check": "处理中在右上角显示指示（关＝处理过程完全静默，答案照常展示）",
-  "settings.index.agentChat": "Collector agent 问答",
-  "settings.index.agentChat.kw": "collector 问答 提问 agent 浮窗 指示 收集库 查询 @collector",
 
   // ─── 数据 ───
   "settings.data.cosImage.label": "图片存储",
@@ -600,7 +579,7 @@ const settings: Dict = {
   "settings.catLog.judgedInbox": "留箱（未达 {pct}%）",
   "settings.catLog.status": "现状：",
   "settings.catLog.applied": "已生效——条目仍在此分类",
-  "settings.catLog.correctedTo": "你手动纠正到了「{cat}」{at}——已作为纠正样本计入学习语料",
+  "settings.catLog.correctedTo": "你手动纠正到了「{cat}」{at}",
   "settings.catLog.backToInbox": "已回收集箱（撤销或手动清分类）",
   "settings.catLog.stillInbox": "仍在收集箱",
   "settings.catLog.nowIn": "当前在「{cat}」",
@@ -615,18 +594,6 @@ const settings: Dict = {
   "settings.catLog.delOk": "已删除 {n} 条记录",
   "settings.catLog.del": "删除",
 
-  // ─── 学习记录视图 ───
-  "settings.learnLog.desc": "每次学习调用的输入规模、输出描述与模型耗时（最多保留最近 50 轮）",
-  "settings.learnLog.emptyCat": "还没有该分类的学习记录",
-  "settings.learnLog.empty": "还没有学习记录——描述学习触发后会在这里出现",
-  "settings.learnLog.row": "学习 {cats} 个分类 · {samples} 条样本",
-  "settings.learnLog.crossCheck": "交叉验证",
-  "settings.learnLog.check": "交叉验证 {n} 条（只测不改）：",
-  "settings.learnLog.allMatch": "全部一致 ✓",
-  "settings.learnLog.mismatch": "{n} 条会被分到别处 ↓",
-  "settings.learnLog.mismatchRow": "「{title}」现「{from}」→ 判「{to}」 {pct}%",
-  "settings.learnLog.tagInput": "输入",
-  "settings.learnLog.tagRaw": "原始输出",
 
   // ─── 成员管理视图 ───
   "settings.members.desc":

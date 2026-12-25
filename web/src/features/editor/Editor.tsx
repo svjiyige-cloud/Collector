@@ -38,7 +38,6 @@ import { cancelledDelayOf } from "@/lib/delay-deco";
 import { pushableProjectNames, pushableProjects, type Project } from "@/features/items/projects";
 import { PushSuggestBar } from "@/components/push-suggest-bar";
 import { noteCatUsed } from "@/lib/cat-suggest";
-import { ASK_CATEGORY, askOptsMeta, askSearchOf } from "@/lib/ask";
 import { exploreNowMeta } from "@/lib/explore";
 import { resolveDueMeta } from "@/lib/when-parse";
 import { displayItemId } from "@/lib/item-id";
@@ -46,7 +45,6 @@ import { voiceEditedMeta } from "@/lib/voice-fix";
 import { useSetting } from "@/lib/settings";
 import { AiNoteBlock } from "@/components/ai-note-block";
 import { ClaimSessionRow } from "@/components/session-id-row";
-import { AgentAnswerBlock } from "@/components/agent-answer-block";
 import { CatHintBar } from "@/components/cat-hint-bar";
 import { TaskExecutionFields, useProjectExecution } from "@/components/agent-execution";
 import { RouteAgentRow } from "@/components/route-agent-row";
@@ -122,10 +120,6 @@ function ItemEditor({ item, onClose }: { item: Item; onClose: () => void }) {
     (document.activeElement as HTMLElement | null)?.blur?.();
     onClose();
   };
-  /** 归入疑问时的联网选择（2026-10-27 collector_05fa4c36 用户定案：默认
-   *  不联网，分类提示行可开——AskSearchRow 由 CatHintBar 渲染，保存时并入
-   *  metadata.askOpts）。每次打开重置为「不联网」/条目留档。 */
-  const [askSearch, setAskSearch] = useState(false);
   /** 归入探索时的立即触发选择（2026-11-02 collector_269f99a5：默认关，
    *  CatHintBar 的 `/探索` 提示行可开，保存时写 explore.status=requested）；
    *  编辑态 chip 恒 null（只 token 路径），已归类条目的触发入口是徽标。 */
@@ -144,7 +138,6 @@ function ItemEditor({ item, onClose }: { item: Item; onClose: () => void }) {
     setRouteTouched(true);
   };
   useEffect(() => {
-    setAskSearch(askSearchOf(item));
     setExploreNow(false);
     // 「交给路由 Agent」开关：编辑态显示条目现状，新建从「关」起；touched
     // 一并复位（没拨过就不碰键）
@@ -270,7 +263,7 @@ function ItemEditor({ item, onClose }: { item: Item; onClose: () => void }) {
     // `/分类` 快录语法（2026-10-22 编辑态放开——装饰已挂，保存同步生效）：
     // 编辑保存生效 token 附带 category（无 token 不带该字段，原分类保留）；
     // 取消集合（编辑器点击取消）与 quick 同语义。`/待办`（2026-10-28）同接
-    const { title, body: bodyIn, tags, category: inlineCat, newCats, askSearch: askTok, exploreNow: exploreTok, todo: todoTok, today: todayTok, loop, projectPush, defer } = parseInput(
+    const { title, body: bodyIn, tags, category: inlineCat, newCats, exploreNow: exploreTok, todo: todoTok, today: todayTok, loop, projectPush, defer } = parseInput(
       mdOut,
       categories,
       // skip = 分类取消集 ∪ 推送取消集（QuickCat/QuickPush 点击取消，名字
@@ -313,7 +306,7 @@ function ItemEditor({ item, onClose }: { item: Item; onClose: () => void }) {
     if (direct) {
       const destination = inlineCat;
       if (state || consumed || projRow || projectPush || loop || todoTok || defer ||
-          destination === ASK_CATEGORY || destination === EXPLORE_CAT || destination === SCHEDULE_CAT ||
+          destination === EXPLORE_CAT || destination === SCHEDULE_CAT ||
           parseDelayToken(mdOut, undefined, cancelledDelayOf(ed))) {
         toast.error(t("run.conflict"));
         return;
@@ -328,9 +321,6 @@ function ItemEditor({ item, onClose }: { item: Item; onClose: () => void }) {
     // 分类使用记账（2026-10-29 collector_c3f18102 联想「常用排前」数据源）
     if (cat.category) noteCatUsed(cat.category);
     if (todoTok) noteCatUsed(TODO_CAT);
-    // 归入疑问 = 自动问询的联网选择留档（2026-10-27 collector_05fa4c36）；
-    // `/疑问 联网` 参数词（collector_73102211）恒意图联网，与开关取或
-    const askMeta = cat.category === ASK_CATEGORY ? askOptsMeta(askSearch || askTok) : {};
     // 立即探索（2026-11-02 collector_269f99a5）：提示行开关/`/探索 现在` 参数词
     // → 保存即写 requested（路由 SSE 秒级派发）
     const expMeta = cat.category === EXPLORE_CAT && (exploreNow || exploreTok) ? exploreNowMeta() : {};
@@ -349,7 +339,6 @@ function ItemEditor({ item, onClose }: { item: Item; onClose: () => void }) {
       ...execution.meta,
       ...(dueMeta ?? {}),
       ...(cat.category ? cat.meta : {}),
-      ...askMeta,
       ...expMeta,
       ...(sentEditKeys ?? {}),
       ...(todoTok ? { todo: true } : {}),
@@ -752,8 +741,6 @@ function ItemEditor({ item, onClose }: { item: Item; onClose: () => void }) {
           <CatHintBar
             editor={ed}
             cats={categories}
-            askSearch={askSearch}
-            onAskSearchChange={setAskSearch}
             exploreNow={exploreNow}
             onExploreNowChange={setExploreNow}
           />
@@ -780,15 +767,6 @@ function ItemEditor({ item, onClose }: { item: Item; onClose: () => void }) {
             {writing && <span className="edit-count">{t("ed.format.chars", { n: Array.from((!source && ed && !ed.isDestroyed ? ed.getText() : md).replace(/\s/g, "")).length })}</span>}
           </div>
         </div>
-        {/* Collector agent 回答（2026-11-04 @collector 问答）：答案在
-            metadata.agentChat.reply——右上角浮窗的首发面之外，这里给持久
-            回看（问答条目已 resolve，浮窗收掉后仍可回看）；处理中给单行
-            提示。同 AiNoteBlock 纪律：只在弹窗展示，不进编辑器/保存路径 */}
-        {item && (
-          <div className="pt-3 empty:hidden">
-            <AgentAnswerBlock item={item} />
-          </div>
-        )}
         {/* AI 备注（2026-10-11）：agent 经 MCP 写的 metadata.aiNote，只在弹窗
             里展示——在输入框下边、绝不进编辑器/保存路径（保存只送内容字段），
             浅底圆角与用户内容区分；仅编辑模式（新建无备注）。 */}

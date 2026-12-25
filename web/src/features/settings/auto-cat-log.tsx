@@ -11,14 +11,12 @@ import { useState } from "react";
 import { db, type Item } from "@/lib/realtime";
 import { cardTitle } from "@/lib/cards";
 import { lastSeg } from "@/lib/cats";
-import { forceLearnDesc, learnOnFixEnabled } from "@/lib/cat-learn";
 import { useSetting } from "@/lib/settings";
 import { useT } from "@/i18n";
 import { toast } from "sonner";
 import { ArrowRight, Check, ChevronDown, Inbox, Undo2 } from "lucide-react";
 import { cn } from "@unified-service/ui/lib/utils";
 import { Button } from "@unified-service/ui/components/button";
-import { confirmClearAsk } from "@/features/items/actions";
 import { confirmDialog } from "@unified-service/ui/components/confirm-dialog";
 
 /** metadata.autoCat 的形状（lib/auto-category.ts 写入）。 */
@@ -73,19 +71,14 @@ export function AutoCatLogView() {
   /** 撤销：条目回收集箱 + 清记录（metadata 去 autoCat 键，其他键保留）。
    *  带 AI 问答记录时同归类浮窗——先问要不要彻底清除（2026-10-07）。 */
   const undo = async (it: Item) => {
-    const clear = await confirmClearAsk([it]);
     const meta = { ...(it.metadata ?? {}) } as Record<string, unknown>;
     delete meta.autoCat;
     delete meta.catOrigin;
-    if (clear) delete meta.ask;
     db.transact(db.tx.items[it.id].update({ category: null, metadata: meta }));
     toast.success(t("settings.catLog.undone"), { duration: 2500 });
   };
 
-  /** 即时归入（与归类浮窗同款写法：catOrigin manual + autoCat 判断档保留——
-   *  留箱后补充归类 = cat-learn 的「补充样本」语料；pending 同清——手动
-   *  归类即结束审查，2026-10-07 用户需求）。纠正即学（同日用户需求「拒绝
-   *  后立即纠正描述」）：留箱被补充 = AI 漏判，立即 force 重学该分类。 */
+  /** 手动归类结束审查，保留原判断记录。 */
   const assignCat = (it: Item, path: string) => {
     const meta = { ...(it.metadata ?? {}) } as Record<string, unknown>;
     const mark = meta.autoCat as Record<string, unknown> | undefined;
@@ -104,7 +97,6 @@ export function AutoCatLogView() {
       })
     );
     toast.success(t("settings.catLog.assigned", { cat: lastSeg(path) }), { duration: 2500 });
-    if (learnOnFixEnabled()) void forceLearnDesc(path);
   };
 
   /** 移出到收集箱（2026-10-06 用户需求「已经归类的可以移出到收件箱」）：
@@ -226,8 +218,6 @@ export function AutoCatLogView() {
             | undefined;
           const manualAt =
             meta && typeof meta.catOrigin?.at === "number" ? meta.catOrigin.at : null;
-          /** 手动纠正（AI 判此处、用户改到别处）——最高价值学习语料（cat-learn
-           *  的 fixedFrom 采样，2026-10-06 用户定案「相当于指导学习」）。 */
           const corrected = changedLater && mark.cat !== null && cur !== null;
           const expanded = open === it.id;
           const confPct = Math.round(mark.conf * 100);

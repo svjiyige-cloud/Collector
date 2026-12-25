@@ -197,9 +197,7 @@ export function suggestCats(prefix: string, cats: string[]): CatSuggestion[] {
   }
   const first = aliasTarget(p) ?? matchCat(p, base);
   // 完整命中（token 已生效——CatHintBar 已显示「将归入 X」确认）= 联想退场
-  // （2026-11-02 collector_251e78de 用户实锤「上边都显示将归入疑问了，下边
-  // 还有一个带文件夹图标的疑问，重复了吧」）：联想的本职是半途补全，敲完
-  // 整词后只剩重复噪音；别名形态（`/q`→疑问）同样算已生效；子类前缀
+  // 整词后只剩重复噪音；别名形态同样算已生效；子类前缀
   // （`/生意` 命中「生意/进货」）不算完整——继续提示更深的完整路径
   if (aliasTarget(p) != null || (first != null && first.toLowerCase() === p)) return [];
   if (first) add(first);

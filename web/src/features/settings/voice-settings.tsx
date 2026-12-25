@@ -7,7 +7,7 @@ import { Label } from "@unified-service/ui/components/label";
 import { useT } from "@/i18n";
 import { useSetting } from "@/lib/settings";
 import { isWindows } from "@/lib/platform";
-import { fetchLearnModels, LEARN_MODEL_DEFAULT, LEARN_MODELS } from "@/lib/cat-learn";
+import { fetchAiModels, AI_MODEL_DEFAULT, AI_MODELS } from "@/lib/ai-models";
 import { SettingCheck } from "./SettingCheck";
 
 /** 保存提示音（2026-10-07 用户需求「创建条目时允许播放铃声」默认开）：
@@ -36,11 +36,11 @@ export function VoiceFixSetting() {
   const [on, setOn] = useSetting<boolean>("voiceFix", true);
   const { t } = useT();
   // 整理模型独立可切（2026-10-07 用户需求「用的哪一个？要允许切换」）——
-  // 候选与学习模型同源（fetchLearnModels 每周动态，失败回落静态）
-  const [fixModel, setFixModel] = useSetting<string>("voiceFixModel", LEARN_MODEL_DEFAULT);
-  const [modelList, setModelList] = useState<Array<[string, string, number?, number?]>>(LEARN_MODELS);
+  // 候选与AI 模型同源（fetchAiModels 每周动态，失败回落静态）
+  const [fixModel, setFixModel] = useSetting<string>("voiceFixModel", AI_MODEL_DEFAULT);
+  const [modelList, setModelList] = useState<Array<[string, string, number?, number?]>>(AI_MODELS);
   useEffect(() => {
-    void fetchLearnModels().then(setModelList);
+    void fetchAiModels().then(setModelList);
   }, []);
   return (
     <div className="flex flex-col gap-2">

@@ -130,7 +130,7 @@ installExtLinkGuard();
 // 已有条目 metadata 补丁的常驻排水（2026-12-23 collector_17b46b03 / collector_
 // jmB1k4g1）：只挂主窗 / 浮层（App 渲染树）。待发箱跨窗口共享——quick 窗入箱
 // 后若窗口被销毁 / 挂起，补丁由这里按服务端最新行落库（lib/meta-patch）。
-const isAppTree = !isQuick && !/toast-float|todo-float|agent-float|download/.test(
+const isAppTree = !isQuick && !/toast-float|todo-float|download/.test(
   window.location.hash.slice(0, 16),
 );
 if (isAppTree) void import("@/lib/meta-patch").then((m) => m.ensureMetaPatchFlusher()).catch(() => {});
@@ -142,13 +142,6 @@ const TodoFloat = lazy(() =>
   import("./components/todo-float.tsx").then((m) => ({ default: m.TodoFloat }))
 );
 
-// #/agent-float = 桌面 Agent 回答浮窗（2026-11-04 collector_734fa2c5，独立
-// WebView）：@collector 问答答案的屏幕右上角置顶小窗（todo-float 同款）。
-// lazy 拆包同上——答案卡片自带 markdown lazy chunk，不背编辑器。
-const isAgentFloat = window.location.hash.startsWith("#/agent-float");
-const AgentFloat = lazy(() =>
-  import("./components/agent-float.tsx").then((m) => ({ default: m.AgentFloat }))
-);
 
 // #/toast-float = 全局 toast 浮窗（2026-11-07 collector_b5fe21d1，独立
 // WebView）：quick 窗 toast 转发的落点——屏幕右上角黑底白字通知条（通知型
@@ -271,10 +264,6 @@ createRoot(document.getElementById("app")!).render(
     ) : isTodoFloat ? (
       <Suspense fallback={<div style={{ minHeight: "100vh" }} />}>
         <TodoFloat />
-      </Suspense>
-    ) : isAgentFloat ? (
-      <Suspense fallback={<div style={{ minHeight: "100vh" }} />}>
-        <AgentFloat />
       </Suspense>
     ) : isToastFloat ? (
       <Suspense fallback={<div style={{ minHeight: "100vh" }} />}>

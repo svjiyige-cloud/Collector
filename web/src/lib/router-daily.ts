@@ -42,7 +42,6 @@ export interface RouterDailySummary {
     dispatchFailed: number;
     unrouted: number;
     todo: number;
-    question: number;
     explore: number;
     watchdogResolved: number;
   };
@@ -99,7 +98,6 @@ export function parseRouterDailyRows(data: unknown): Map<string, RouterDailySumm
         dispatchFailed: n(t.dispatchFailed),
         unrouted: n(t.unrouted),
         todo: n(t.todo),
-        question: n(t.question),
         explore: n(t.explore),
         watchdogResolved: n(t.watchdogResolved),
       },

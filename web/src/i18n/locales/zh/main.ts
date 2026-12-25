@@ -20,9 +20,7 @@ const main: Dict = {
   // 设置内快捷三件套/日志入口同日退役）
   "topbar.quick.aria": "快捷入口",
   "topbar.quick.notices": "系统通知",
-  // Agent 问答历史入口（2026-11-21 collector_80475ce9：问答会话消息退出
   // 收集箱后的常驻回看面——浮管活跃信号，这里管历史沉淀）
-  "topbar.quick.agentChat": "Agent 问答",
   "topbar.quick.digest": "总结",
   "topbar.quick.routerDaily": "路由日报",
   "topbar.quick.diag": "日志",
@@ -405,7 +403,6 @@ const main: Dict = {
   "card.route.assign": "指定并派发",
   "card.route.invalid": "项目名不合法（非空、不含路径与空格）",
   "card.route.footHint": "指定后打项目标并派发 Agent 会话到该项目处理；派发失败时项目标保留，目标项目的会话仍可见。",
-  "card.aiAnswer": "AI 解答",
   // 「今日」执行标识（2026-11-23 collector_fe774c39 搜索结果待办组）
   "card.todayBadge": "今日",
   // Agent 探索徽标 + 成果弹窗（2026-10-26 collector_9371ff4d）

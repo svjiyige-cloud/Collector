@@ -125,7 +125,7 @@ export function QuickSheetHeader({
   const [categories] = useSetting<string[]>("categories", []);
   // 候选源 = 词表 ∪ 系统分类（2026-10-30 collector_1812734a「怎么提醒分类又
   // 没有」）：系统分类不进词表（isSystemCat 挡在词表写入外），纯词表源让
-  // 「提醒/疑问/链接/探索」在 chip 浮窗恒不可达——与 /联想（cat-suggest 的
+  // 「提醒/链接/探索」在 chip 浮窗恒不可达——与 /联想（cat-suggest 的
   // suggestCats）同口径补齐；待办是虚拟分类（无 category 语义，chip 选它只会
   // 造出同名真实分类）排除。字典序平铺不变。
   const catItems = [...new Set([...categories, ...TRIGGER_CATS.filter((c) => c !== TODO_CAT)])].sort();

@@ -206,7 +206,6 @@ function DailyBody({ s, locale }: { s: RouterDailySummary; locale: Locale }) {
       <Tiles s={s} />
       <p className="text-[11px] tabular-nums text-muted-foreground/80">
         {t("routerDaily.aux", {
-          q: s.totals.question,
           t: s.totals.todo,
           e: s.totals.explore,
           f: s.totals.dispatchFailed,

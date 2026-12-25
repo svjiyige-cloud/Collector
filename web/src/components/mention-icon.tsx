@@ -1,4 +1,3 @@
-import { CollectorLogo } from "./collector-logo";
 import { useEffect, useState } from "react";
 import { Bot, FolderGit2, Plus } from "lucide-react";
 import type { MentionCandidate } from "@/features/items/mention-targets";
@@ -47,11 +46,9 @@ export function TeamLogo({ className }: LogoProps) {
   return <MemberAvatar name={profile?.name || "Team"} avatarUrl={profile?.logo} className={className} />;
 }
 
-export { CollectorLogo };
 
 export function MentionIcon({ candidate: c, className = "size-4" }: LogoProps & { candidate: MentionCandidate }) {
   if (c.kind === "team") return <TeamLogo className={className} />;
-  if (c.collector) return <CollectorLogo className={className} />;
   if (c.kind === "member") return <MemberAvatar name={c.name || c.token} avatarUrl={c.avatarUrl} className={className} />;
   const Icon = c.kind === "project" ? (c.create ? Plus : FolderGit2) : Bot;
   return <Icon className={`shrink-0 ${className}`} />;

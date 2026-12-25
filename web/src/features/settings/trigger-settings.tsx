@@ -10,7 +10,6 @@ import { useT } from "@/i18n";
 import { useSetting } from "@/lib/settings";
 import {
   AUTO_TRIGGER_CATS,
-  DEFAULT_ASK_WORDS,
   DEFAULT_AUTO_WORDS,
   DEFAULT_EXPLORE_WORDS,
   DEFAULT_TRIGGER_WORDS,
@@ -20,7 +19,6 @@ import {
 import { systemCatLabel, TODO_CAT } from "@/lib/cats";
 import { NO_IME_SUGGEST } from "@/lib/input-attrs";
 import { Label } from "@unified-service/ui/components/label";
-import { SettingCheck } from "./SettingCheck";
 
 /** useSetting 的引用稳定 fallback（对象字面量每渲染新引用会干扰值比较）。 */
 const EMPTY: CatTriggersConf = {};
@@ -132,9 +130,6 @@ export function TriggerWordsSetting() {
     <div id="set-catTriggers" className="flex flex-col gap-2">
       <Label>{t("settings.triggers.label")}</Label>
       <p className="text-sm text-muted-foreground">{t("settings.triggers.desc")}</p>
-      <SettingCheck checked={conf.qmark !== false} onChange={(on) => setConf((p) => ({ ...p, qmark: on }))}>
-        {t("settings.triggers.qmark")}
-      </SettingCheck>
       <div className="mt-1 flex flex-col gap-3">
         <span className="text-sm text-muted-foreground">{t("settings.triggers.words")}</span>
         {TRIGGER_CATS.map((cat) => {
@@ -188,26 +183,6 @@ export function TriggerWordsSetting() {
             </div>
           );
         })}
-        <div className="flex flex-col gap-0.5">
-          <span className="text-xs text-muted-foreground">{t("settings.triggers.ask")}</span>
-          <WordChips
-            words={conf.askWords ?? DEFAULT_ASK_WORDS}
-            custom={conf.askWords != null}
-            slash={false}
-            onPick={(list) =>
-              setConf((p) => {
-                const next = { ...p };
-                if (list == null) delete next.askWords;
-                else next.askWords = list;
-                return next;
-              })
-            }
-            placeholder={t("settings.triggers.addPh")}
-            resetTitle={t("settings.triggers.reset")}
-          />
-        </div>
-        {/* 立即探索参数词（2026-11-02 collector_269f99a5「`/探索 现在` 也要能
-            打开开关」）：词表可调，语义同联网参数词 */}
         <div className="flex flex-col gap-0.5">
           <span className="text-xs text-muted-foreground">{t("settings.triggers.explore")}</span>
           <WordChips

@@ -181,9 +181,6 @@ const editors: Dict = {
   "ed.hint.mentionTeamName": "全团队",
 	"ed.hint.mentionTeamAgent": "团队共享",
 	"ed.hint.mentionTeamAgentLine": "@team-agent · 团队共享 Agent——保存即派活到团队 Agent（本地优先）",
-	// @collector 问答（2026-11-04 collector_87ecdde3）
-	"ed.hint.mentionCollector": "查询/操作收集库",
-	"ed.hint.mentionCollectorLine": "@collector · Collector agent——保存即提问，后台处理后答案在右上角浮窗展示",
 	// @mac 直派（2026-11-04 collector_162a93ca）
 	"ed.hint.mentionMac": "Mac 上开新项目",
 	"ed.hint.mentionMacLine": "@mac · Mac 本机——保存即在 Mac 的 ~/.p/projects/ 新开会话，自建项目目录着手实现",
@@ -237,35 +234,6 @@ const editors: Dict = {
   "ed.session.claim": "处理会话 {sid}",
   "ed.session.claimTitle": "领取处理本条目的 agent 会话 id——复制后可在 CCHive 检索直达会话",
 
-  // ── 疑问 Q&A 面板 ──
-  "ed.ask.titleFallback": "疑问",
-  "ed.ask.resolved": "已解决",
-  "ed.ask.original": "疑问原文",
-  "ed.ask.noContent": "（无内容）",
-  "ed.ask.deleteRound": "删除本轮对话",
-  "ed.ask.answering": "AI 正在解答…",
-  "ed.ask.empty": "还没有 AI 解答",
-  "ed.ask.askNow": "立即问询",
-  "ed.ask.stopped": "已停止",
-  "ed.ask.stoppedPartial": "已停止——已生成部分已保留",
-  "ed.ask.followUpFailed": "追问失败：{msg}",
-  "ed.ask.answerFailed": "AI 解答失败：{msg}",
-  "ed.ask.thinking": "思考中",
-  "ed.ask.connecting": "连接中…",
-  "ed.ask.generating": "正在生成…",
-  "ed.ask.followUpPlaceholder": "追问（带上下文）…",
-  "ed.ask.stopAria": "停止生成",
-  "ed.ask.sendAria": "发送追问",
-  "ed.ask.modelTitle": "追问模型",
-  "ed.ask.defaultModel": "默认模型",
-  "ed.ask.search": "联网",
-  "ed.ask.regenSearch": "联网重新生成本轮回答",
-  "ed.ask.searchOn": "联网搜索：开（回答将附带搜索结果与参考链接）",
-  "ed.ask.searchOff": "联网搜索：关（点击开启）",
-  "ed.ask.catSearchTitle": "归入「疑问」会自动 AI 作答",
-  "ed.ask.catSearchOn": "联网搜索：开（回答附带搜索结果，稍慢）",
-  "ed.ask.catSearchOff": "联网搜索：关（默认，回答更快）",
-  "ed.ask.catSearchAria": "自动作答联网搜索",
   // 归入「探索」的立即触发开关（2026-11-02 collector_269f99a5「像疑问联网
   // 那样加个开关，允许立即触发」——ExploreNowRow，样式对齐 AskSearchRow）
   "ed.explore.nowTitle": "归入「探索」可派 Agent 研究",
@@ -278,12 +246,6 @@ const editors: Dict = {
   "ed.routeNow.aria": "保存后交给路由 Agent 自动分拣",
   // 快捷入口「路由自动分拣」开关（2026-11-15 collector_e6893e48——
   // RouterAutoSortRow，样式对齐 AskSearchRow/ExploreNowRow）
-  "ed.ask.resolve": "标记解决",
-  "ed.ask.reopen": "重新打开",
-  "ed.ask.answerLabel": "AI 解答",
-  "ed.ask.questionBadge": "问",
-  "ed.ask.thinkProcess": "思考过程",
-  "ed.ask.thinkingLive": "思考中…",
 
   // ── @发送 / 派活（share.ts UI 文案） ──
   "ed.share.team": "全团队",
@@ -302,9 +264,6 @@ const editors: Dict = {
   // 排队受理（云端 agent 已收下、Mac 离线等上线后投递——lib/agent-dispatch 的 queued）
   "ed.share.dispatchQueued": "已排队——Mac 暂不在线，上线后自动派活，干完总结会写回这条",
   "ed.share.dispatchFailed": "派活失败：{msg}（条目已保存）",
-  // @collector 问答派发（2026-11-04 collector_87ecdde3）
-  "ed.share.collectorDispatched": "已向 Collector agent 提问——后台处理中，答案稍后在右上角浮窗展示",
-  "ed.share.collectorFailed": "提问派发失败：{msg}（条目已保存）",
   // @mac 直派派发（2026-11-04 collector_162a93ca）
   "ed.share.macDispatched": "已派发到 Mac 本机——新项目会话将在 ~/.p/projects/ 下开跑",
   "ed.share.macFailed": "Mac 派发失败：{msg}（条目已保存）",
@@ -358,26 +317,7 @@ const editors: Dict = {
   "ed.share.replyRemoveImg": "移除图片",
   // 回复目标（2026-10-30 collector_10904915）：回复弹窗里明确「回的是哪条」
   "ed.share.replyingTo": "回复自",
-  // ── @collector 问答（2026-11-04 collector_87ecdde3）──
-  // 编辑弹窗回答块（agent-answer-block）
-  "ed.answer.title": "Collector agent 的回答",
-  "ed.answer.processing": "Collector agent 处理中——答案稍后在右上角浮窗展示",
-  "ed.answer.needsYou": "需要你的输入",
-  // 右上角浮层（agent-chat-pop）
-  "agentChat.title": "Collector agent",
-  "agentChat.processing": "Collector agent 处理中...",
-  "agentChat.needsYou": "需要你的输入",
-  "agentChat.gotIt": "知道了",
-  "agentChat.open": "打开条目",
-  "agentChat.more": "还有 {n} 条回答",
-  "agentChat.close": "关闭浮窗",
-  "agentChat.reveal": "展开 Agent 会话窗",
-  "agentChat.loading": "连接中…",
-  // 问答历史面板（2026-11-21 collector_80475ce9：会话消息退出收集箱后的
   // 常驻回看面——顶栏快捷菜单「Agent 问答」打开）
-  "agentChat.historyTitle": "Agent 问答",
-  "agentChat.historyCount": "共 {n} 条会话",
-  "agentChat.historyEmpty": "还没有问答记录——输入框 @collector 提问，回答会沉淀在这里",
 };
 
 export default editors;

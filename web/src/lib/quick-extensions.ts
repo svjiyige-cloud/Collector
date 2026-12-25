@@ -8,19 +8,14 @@ import { CAT_TOKEN, maskQuoted, NEW_CAT_TOKEN, normCat } from "@/lib/quick-parse
 import { DEFER_WORD, maskDeferTokens, scanDeferSpans } from "@/lib/quick-defer";
 import { maskStashTokens, STASH_TOKEN_G, STASH_WORD } from "@/lib/quick-stash";
 import {
-  askSearchArgOf,
   exploreNowArgOf,
-  QMARK_KEY,
-  qmarkAliasLen,
-  qmarkAnyRe,
-  qmarkArgOf,
   resolveCatName,
   scanAutoWordHits,
   todoTokenRe,
   todayTokenRe,
 } from "@/lib/cat-triggers";
 import { maskTodoTokens } from "@/lib/todo-token";
-import { EXPLORE_CAT, QUESTION_CAT } from "@/lib/cats";
+import { EXPLORE_CAT } from "@/lib/cats";
 import { assignHues } from "@/lib/tags";
 // 触发前缀即时高亮（2026-11-21 collector_6324ef22）：读 `/分类` 联想插件态 +
 // 候选门（与 CatSuggestBar 共用 suggestCats 口径）。⚠️ cat-suggest 只依赖
@@ -102,10 +97,6 @@ export const QuickTag = Extension.create({
 /** doc 里的分类 token（位置 + 归一名 + 形态）——装饰/自动改写/点击取消
  *  三链路共用扫描。kind "cat" = `/／、》` 触发（**别名精确 > 词表模糊**——
  *  resolveCatName，2026-10-29 起系统分类触发词直达；词表模糊 2026-10-20
- *  放宽：忽略大小写 + 分级模糊，误识别点高亮取消）**或 `？`/`?`+疑问
- *  触发词组合**（2026-10-29 collector_90311304 起，2026-10-30
- *  collector_71aa62b0 定案：裸问号不上色不触发，必须问号+紧贴触发词——
- *  name 恒 QMARK_KEY、hit 恒疑问，与 `/分类` token 同链路上色/取消）；
  *  "new" = `+` 新建声明（无词表门槛；词表/别名命中则等效归类已有）；
  *  "todo" = `/待办` 固定词族（2026-10-28，无词表门——保存打 metadata.todo，
  *  2026-10-29 起动态词表含 todo/task 英文词；装饰/取消/改写与分类 token
@@ -131,7 +122,6 @@ export interface CatTok {
   kind: "cat" | "new" | "todo" | "today" | "auto" | "stash" | "defer";
   matched: boolean; // cat: 词表命中；new: 恒 true
   hit?: string; // 词表命中的完整路径（new 且命中 = 等效归类已有）
-  askSearch: boolean; // 命中「疑问」且后随联网参数词（`/疑问 联网`，2026-10-27 collector_73102211）
   exploreNow: boolean; // 命中「探索」且后随立即参数词（`/探索 现在`，2026-11-02 collector_269f99a5）
   chars: { ch: string; at: number }[];
 }
@@ -174,10 +164,6 @@ export function scanCatTokens(
         if (kind === "cat" && !hit) continue;
         if (skip?.has(name)) continue; // 点过取消的名字：token 退化普通文本（三层一致）
         const tc = chars.slice(m.index, m.index + m[0].length);
-        // `/疑问 联网` 参数检测（2026-10-27 collector_73102211）：归一落点=
-        // 疑问 且 token 后紧跟联网参数词——与保存层 applyAskSearchWord 同口径
-        //（askSearchArgOf 单点判定，掩蔽文本上跑=引号/行内 code 内不认）；
-        // CatHintBar 据此自动拨开联网开关（保存剥词在 parseInput）
         const landed = kind === "new" ? (hit ?? name) : hit;
         out.push({
           from: tc[0].at,
@@ -187,9 +173,6 @@ export function scanCatTokens(
           kind,
           matched: kind === "new" || !!hit,
           hit: hit ?? undefined,
-          askSearch:
-            landed === QUESTION_CAT &&
-            askSearchArgOf(catText.slice(m.index + m[0].length)),
           exploreNow:
             landed === EXPLORE_CAT &&
             exploreNowArgOf(catText.slice(m.index + m[0].length)),
@@ -214,7 +197,6 @@ export function scanCatTokens(
         name: word,
         kind: "todo",
         matched: true,
-        askSearch: false,
         exploreNow: false,
         chars: tc,
       });
@@ -233,7 +215,6 @@ export function scanCatTokens(
         name: word,
         kind: "today",
         matched: true,
-        askSearch: false,
         exploreNow: false,
         chars: tc,
       });
@@ -253,7 +234,6 @@ export function scanCatTokens(
           name: STASH_WORD,
           kind: "stash",
           matched: true,
-          askSearch: false,
           exploreNow: false,
           chars: tc,
         });
@@ -274,7 +254,6 @@ export function scanCatTokens(
         name: DEFER_WORD,
         kind: "defer",
         matched: true,
-        askSearch: false,
         exploreNow: false,
         chars: tc,
       });
@@ -293,39 +272,10 @@ export function scanCatTokens(
         kind: "auto",
         matched: true,
         hit: h.cat,
-        askSearch: false,
         exploreNow: false,
         chars: tc,
       });
     }
-    // `？`/`?`+疑问触发词**组合**标记（2026-10-29 collector_90311304 起，
-    // 2026-10-30 collector_71aa62b0 定案收口：**裸问号不上色不触发**——
-    // 问号必须与疑问触发词紧贴组合（`？疑问`/`？q`，triggerWordsOf 动态
-    // 词表）才是疑问意图表达）：整段 `？疑问` 一起上色（词也是 token 的
-    // 一部分，保存层 stripQmarkToken 同口径剥除，两层零漂移）；组合不限
-    // 位置（2026-10-30 collector_2a023fe4「tRPC 批量调用？疑问」三报实锤
-    // ——句尾后缀「内容？疑问」与前缀「？疑问 内容」同权）。kind "cat" +
-    // hit 疑问——提示行/AskSearchRow 联动/点击取消/与 `/分类` token 的
-    // 位置序竞争全套沿用；掩蔽文本上扫 = 引号/行内 code 内不认；skip 按
-    // 共用 key QMARK_KEY（？/? 两形态同键）
-    if (!skip?.has(QMARK_KEY))
-      for (const c of text.matchAll(qmarkAnyRe())) {
-        const wl = qmarkAliasLen(text.slice(c.index! + 1));
-        if (!wl) continue;
-        const tc = chars.slice(c.index!, c.index! + 1 + wl);
-        out.push({
-          from: tc[0].at,
-          to: tc[tc.length - 1].at + 1,
-          raw: c[0],
-          name: QMARK_KEY,
-          kind: "cat",
-          matched: true,
-          hit: QUESTION_CAT,
-          askSearch: qmarkArgOf(text.slice(c.index! + 1 + wl)),
-          exploreNow: false,
-          chars: tc,
-        });
-      }
   });
   return out.sort((a, b) => a.from - b.from);
 }

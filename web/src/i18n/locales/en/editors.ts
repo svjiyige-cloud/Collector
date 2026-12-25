@@ -176,9 +176,6 @@ const en = {
   "ed.hint.mentionTeamName": "everyone",
   "ed.hint.mentionTeamAgent": "team shared",
   "ed.hint.mentionTeamAgentLine": "@team-agent · team shared agent — saving dispatches it to the team agent (local first)",
-  // @collector Q&A (2026-11-04 collector_87ecdde3)
-  "ed.hint.mentionCollector": "query / act on your library",
-  "ed.hint.mentionCollectorLine": "@collector · Collector agent — saving sends your question; the answer pops up in the top-right corner",
   // @mac direct dispatch (2026-11-04 collector_162a93ca)
   "ed.hint.mentionMac": "new project on your Mac",
   "ed.hint.mentionMacLine": "@mac · your Mac — saving starts a session in ~/.p/projects/ that creates the project dir itself",
@@ -232,34 +229,6 @@ const en = {
   "ed.session.claimTitle": "The agent session that claimed and handled this item — copy it and search in CCHive to jump to that session",
 
   // Question Q&A panel
-  "ed.ask.titleFallback": "Question",
-  "ed.ask.resolved": "Resolved",
-  "ed.ask.original": "Original question",
-  "ed.ask.noContent": "(no content)",
-  "ed.ask.deleteRound": "Delete this round",
-  "ed.ask.answering": "AI is answering…",
-  "ed.ask.empty": "No AI answer yet",
-  "ed.ask.askNow": "Ask now",
-  "ed.ask.stopped": "Stopped",
-  "ed.ask.stoppedPartial": "Stopped — the generated part was kept",
-  "ed.ask.followUpFailed": "Follow-up failed: {msg}",
-  "ed.ask.answerFailed": "AI answer failed: {msg}",
-  "ed.ask.thinking": "Thinking",
-  "ed.ask.connecting": "Connecting…",
-  "ed.ask.generating": "Generating…",
-  "ed.ask.followUpPlaceholder": "Follow-up (with context)…",
-  "ed.ask.stopAria": "Stop generating",
-  "ed.ask.sendAria": "Send follow-up",
-  "ed.ask.modelTitle": "Follow-up model",
-  "ed.ask.defaultModel": "Default model",
-  "ed.ask.search": "Web",
-  "ed.ask.regenSearch": "Regenerate this answer with web search",
-  "ed.ask.searchOn": "Web search: on (answers include results and reference links)",
-  "ed.ask.searchOff": "Web search: off (click to enable)",
-  "ed.ask.catSearchTitle": "Filed under “Question” — AI answers automatically",
-  "ed.ask.catSearchOn": "Web search: on (answers cite sources, slower)",
-  "ed.ask.catSearchOff": "Web search: off (default, faster)",
-  "ed.ask.catSearchAria": "Web search for the automatic answer",
   // File-under-Research instant dispatch switch (collector_269f99a5 —
   // ExploreNowRow, styled like AskSearchRow)
   "ed.explore.nowTitle": "Filed under “Research” — an agent can dig into it",
@@ -272,12 +241,6 @@ const en = {
   "ed.routeNow.aria": "Hand to the routing agent for auto-sorting after save",
   // Quick-entry "auto-sort by router" switch (collector_e6893e48 —
   // RouterAutoSortRow, styled like AskSearchRow/ExploreNowRow)
-  "ed.ask.resolve": "Mark resolved",
-  "ed.ask.reopen": "Reopen",
-  "ed.ask.answerLabel": "AI answer",
-  "ed.ask.questionBadge": "Q",
-  "ed.ask.thinkProcess": "Thinking process",
-  "ed.ask.thinkingLive": "Thinking…",
 
   // @send / dispatch (share.ts UI copy)
   "ed.share.team": "Whole team",
@@ -295,9 +258,6 @@ const en = {
   "ed.share.dispatchedName": "Dispatched to {name} — the summary will be written back to this item",
   "ed.share.dispatchQueued": "Queued — Mac is offline; the task runs once Mac is back online, and the summary will be written back to this item",
   "ed.share.dispatchFailed": "Dispatch failed: {msg} (item saved)",
-  // @collector Q&A dispatch (2026-11-04 collector_87ecdde3)
-  "ed.share.collectorDispatched": "Asked the Collector agent — processing in the background; the answer will pop up in the top-right corner",
-  "ed.share.collectorFailed": "Failed to send the question: {msg} (item saved)",
   // @mac direct dispatch (2026-11-04 collector_162a93ca)
   "ed.share.macDispatched": "Dispatched to your Mac — a new project session will start under ~/.p/projects/",
   "ed.share.macFailed": "Mac dispatch failed: {msg} (item saved)",
@@ -352,26 +312,8 @@ const en = {
   "ed.share.replyRemoveImg": "Remove image",
   // Reply target (2026-10-30 collector_10904915): which message the reply addresses
   "ed.share.replyingTo": "Replying to",
-  // ── @collector Q&A (2026-11-04 collector_87ecdde3) ──
-  // Editor answer block (agent-answer-block)
-  "ed.answer.title": "Collector agent's answer",
-  "ed.answer.processing": "Collector agent is working — the answer will pop up in the top-right corner",
-  "ed.answer.needsYou": "needs your input",
-  // Top-right floating layer (agent-chat-pop)
-  "agentChat.title": "Collector agent",
-  "agentChat.processing": "Collector agent working…",
-  "agentChat.needsYou": "needs your input",
-  "agentChat.gotIt": "Got it",
-  "agentChat.open": "Open item",
-  "agentChat.more": "{n} more answer(s)",
-  "agentChat.close": "Close float window",
-  "agentChat.reveal": "Show agent chat window",
-  "agentChat.loading": "Connecting…",
   // Q&A history panel (2026-11-21: chat messages left the inbox — permanent
   // archive opened from the top-bar quick menu "Agent Q&A")
-  "agentChat.historyTitle": "Agent Q&A",
-  "agentChat.historyCount": "{n} conversation(s)",
-  "agentChat.historyEmpty": "No Q&A yet — ask with @collector in the input; answers settle here",
 } satisfies Record<keyof typeof zh, string> as Dict;
 
 export default en;

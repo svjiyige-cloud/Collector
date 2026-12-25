@@ -5,7 +5,7 @@ import { digestHeader } from "../../shared/ai-prompts";
 // features/digest/digest-dialog.tsx（触发 hook + 全屏弹窗）与设置回看视图
 // （features/settings/digest-view.tsx），本文件是逻辑单点：
 // - **数据源 = 本地条目流**（useItems 订阅全集，离线优先——断网统计版照样
-//   能出），不走网络拉全量；AI 生成复用 gw /api/ask（askAI，模型走学习模型
+//   能出），不走网络拉全量；AI 生成复用 gw /api/content（generateContent，模型走AI 模型
 //   白名单），失败/离线退化为本地统计版 md；
 // - **存储** = settings 行 `digest:<scope>`（scope = daily:2026-10-27 /
 //   weekly:2026-W43 / monthly:2026-10），value = {md, at, model, start, end,
@@ -26,9 +26,7 @@ import { cardTitle, isAgentSource, shortenSource } from "@/lib/cards";
 import { isNoticeItem } from "@/lib/notice";
 import { isDecisionItem } from "@/lib/decision";
 import { settingRowId } from "@/lib/setting-scope";
-import { askAI } from "@/lib/ask";
-import { isKnownModel, LEARN_MODEL_DEFAULT } from "@/lib/learn-models";
-import { logDiag } from "@/lib/diag";
+import { generateContent } from "@/lib/content";
 import { localDate } from "@/lib/local-time";
 import { translate, type Locale } from "@/i18n";
 
@@ -376,16 +374,6 @@ export function digestPrompt(
   return `${head}\n${data}`.slice(0, 3900);
 }
 
-/** digest 生成用的模型：Q&A 面板同款偏好（collector:askModel，白名单外不用）。 */
-function digestModel(): string | undefined {
-  try {
-    const m = localStorage.getItem("collector:askModel") ?? "";
-    return m && isKnownModel(m) ? m : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
 /** 生成一份总结（不落库——调用方决定存档时机）。失败抛错（调用方降统计版）。 */
 export async function generateDigest(
   scope: DigestScope,
@@ -397,20 +385,7 @@ export async function generateDigest(
   const child =
     scope.kind === "daily" ? "" : childDigestText(scope, items, rows, locale);
   const prompt = digestPrompt(scope, st, child, locale);
-  const picked = digestModel();
-  // 选定模型失败回落默认模型重试一次（2026-10-31 collector_dc716b62「昨日
-  // 总结总是 AI 生成失败」：digestModel 跟随 Q&A 面板偏好（collector:askModel），
-  // 所选模型上游挂（实测 deepseek/deepseek-v4-pro 稳定超时）时 digest 每次都
-  // 50s 超时失败——日报不该被单个模型的 upstream 单点烧掉；回落 flash 仍出
-  // 报告，默认模型自身失败（网络）维持原失败语义
-  let r: Awaited<ReturnType<typeof askAI>>;
-  try {
-    r = await askAI(prompt, [], false, picked);
-  } catch (e) {
-    if (!picked || picked === LEARN_MODEL_DEFAULT) throw e;
-    logDiag("digest", `选定模型 ${picked} 生成失败（${String((e as Error)?.message || e).slice(0, 120)}），回落 ${LEARN_MODEL_DEFAULT} 重试`);
-    r = await askAI(prompt, [], false, LEARN_MODEL_DEFAULT);
-  }
+  const r = await generateContent(prompt);
   if (!r.answer.trim()) throw new Error("digest empty");
   return { md: r.answer.trim(), model: r.model };
 }

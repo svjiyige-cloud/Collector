@@ -5,7 +5,6 @@ import { useRowChanges } from "./use-row-changes";
 const names = [
   "noticeSeen",
   "remindSeen",
-  "agentChatSeen",
   "shareHidden",
   "shareDeleted",
   "shareRemoved",

@@ -16,8 +16,6 @@ export default {
   "ui.preview": "Image preview",
   "ui.panelError": "Panel error: {msg}",
   "ui.reload": "Reload panel",
-  "ui.answers": ({ n }) => n === 1 ? "AI answered 1 question" : `AI answered ${n} questions`,
-  "ui.openAnswers": "View answers",
   "ui.mac": "Local Mac",
   "ui.cloud": "Cloud",
   "ui.general": "General",

@@ -2,10 +2,8 @@ import { useEffect, useRef } from "react";
 import { useEditorState } from "@tiptap/react";
 import { CalendarCheck, FolderClosed, Hourglass, ListTodo, NotebookPen, Plus } from "lucide-react";
 import { currentCatToken, currentDeferToken, currentStashToken, currentTodayToken, currentTodoToken } from "@/lib/quick-extensions";
-import { ASK_CATEGORY } from "@/lib/ask";
 import { EXPLORE_CAT } from "@/lib/cats";
 import { useT } from "@/i18n";
-import { AskSearchRow } from "@/components/ask-search-row";
 import { ExploreNowRow } from "@/components/explore-now-row";
 
 /**
@@ -16,15 +14,7 @@ import { ExploreNowRow } from "@/components/explore-now-row";
  * 数据源与装饰/保存同源（quick-extensions 的 scanCatTokens + 取消集合），
  * useEditorState selector 随 doc 变化重算。
  *
- * 2026-10-27 collector_05fa4c36「触发疑问分类的时候自动提示，默认选中不联网」：
- * 目标分类 = 疑问 时（手敲 token 或 chip 落点），提示行下方渲染 AskSearchRow
- * ——联网开关默认关，选择经 askSearch/onAskSearchChange 由保存方写进
- * metadata.askOpts（见 lib/ask）。chipCat = 无 token 时的落点（快录/编辑
- * 面板的分类 chip；quick 窗无 chip 传 null）。
- * 同日 collector_73102211：`/疑问 联网` 参数词自动拨开联网开关（见下方
- * 边沿联动 effect；保存剥词与 token 意图在 parseInput）。
- * 2026-11-02 collector_269f99a5「编辑框触发探索归类时允许立即触发（像疑问
- * 联网那样加个开关）」：目标分类 = 探索 时下方渲染 ExploreNowRow——立即
+ * 目标分类 = 探索 时下方渲染 ExploreNowRow——立即
  * 探索开关默认关（现状：归入后 idle 等手动点徽标），开 = 保存时写
  * metadata.explore={status:"requested"} 秒级派发；`/探索 现在` 参数词同款
  * 边沿联动。
@@ -35,8 +25,6 @@ export function CatHintBar({
   editor,
   cats,
   chipCat,
-  askSearch,
-  onAskSearchChange,
   exploreNow,
   onExploreNowChange,
   stash,
@@ -44,8 +32,6 @@ export function CatHintBar({
   editor: Parameters<typeof useEditorState>[0]["editor"];
   cats: string[];
   chipCat?: string | null;
-  askSearch?: boolean;
-  onAskSearchChange?: (v: boolean) => void;
   exploreNow?: boolean;
   onExploreNowChange?: (v: boolean) => void;
   stash?: boolean;
@@ -73,22 +59,7 @@ export function CatHintBar({
     editor,
     selector: ({ editor: e }) => (e && e.view ? currentDeferToken(e) : null),
   });
-  // `/疑问 联网` 参数联动（2026-10-27 collector_73102211）：token 带联网参数
-  // 时自动拨开开关、参数消失（删词/换分类）自动回落——**边沿触发**：只在
-  // 存在性变化沿动作，用户此后手动拨开关不被翻回（手输 `/疑问 联网` 又手动
-  // 关掉是自相矛盾输入，尊重最后动作）；挂载首帧 false 不动作（编辑态的
-  // 存量 askSearchOf 初始化不被覆盖）。保存侧另有 parseInput 的 askSearch
-  // 兜底（token 意图恒生效，与本联动双保险）
-  const argRef = useRef<boolean | null>(null);
-  const arg = tok?.askSearch === true;
-  useEffect(() => {
-    if (argRef.current === arg) return;
-    const had = argRef.current;
-    argRef.current = arg;
-    if (arg) onAskSearchChange?.(true);
-    else if (had === true) onAskSearchChange?.(false);
-  }, [arg, onAskSearchChange]);
-  // `/探索 现在` 参数联动（2026-11-02 collector_269f99a5）：与联网参数同款
+  // `/探索 现在` 参数联动（2026-11-02 collector_269f99a5）：仅在参数变化时
   // 边沿触发，目标换成探索开关
   const expRef = useRef<boolean | null>(null);
   const expArg = tok?.exploreNow === true;
@@ -101,9 +72,8 @@ export function CatHintBar({
   }, [expArg, onExploreNowChange]);
   // 目标分类（token 优先于 chip 落点——与 resolveNewCat 同口径）
   const target = tok ? (tok.hit ?? tok.name) : (chipCat ?? null);
-  const askTarget = target === ASK_CATEGORY && onAskSearchChange != null;
   const exploreTarget = target === EXPLORE_CAT && onExploreNowChange != null;
-  if (!tok && !todoTok && !todayTok && !stashTok && !deferTok && !askTarget && !exploreTarget) return null;
+  if (!tok && !todoTok && !todayTok && !stashTok && !deferTok && !exploreTarget) return null;
   const existing = tok != null && tok.hit != null;
   return (
     /* 进场轻落淡入（2026-11-14 collector_9299e0e0「提示出来得太快、突兀」）：
@@ -167,13 +137,6 @@ export function CatHintBar({
             </>
           )}
         </div>
-      )}
-      {askTarget && (
-        <AskSearchRow
-          search={askSearch === true}
-          onChange={(v) => onAskSearchChange?.(v)}
-          className="mx-1"
-        />
       )}
       {exploreTarget && (
         <ExploreNowRow

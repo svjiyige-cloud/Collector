@@ -110,7 +110,6 @@ import { dragZoneMouseDown, isDragHandleTarget } from "@/lib/drag-zone";
 
 /** 标题/标签/分类提取已抽至 lib/quick-parse（纯函数、零 TipTap 依赖——lazy
  *  拆包后主 bundle 与本组件不再因此产生静态依赖边）。 */
-import { ASK_CATEGORY, askItemFromQuick, askOptsMeta } from "@/lib/ask";
 import { exploreNowMeta } from "@/lib/explore";
 import { normalizeLinkMd, normalizeTaskListMd, parseInput, resolveNewCat, tagsInBody } from "@/lib/quick-parse";
 import { toTaskListBody, toTodayTaskBody } from "@/lib/task-list";
@@ -217,7 +216,6 @@ export function QuickCapture({ main }: { main?: MainCapture }) {
   // 空文档才能 ↑ 进历史（有内容时 ↑ 是光标移动），「↑ 召回历史」提示只在
   // 空文档时出现——onUpdate/onCreate/clearContent 各清稿点维护
   const [docEmpty, setDocEmpty] = useState(!initial.trim());
-  const [askSearch, setAskSearch] = useState(false);
   /** 归入探索时的立即触发选择（2026-11-02 collector_269f99a5：默认关；
    *  CatHintBar 的 `/探索` 提示行可开，保存时写 explore.status=requested）。 */
   const [exploreNow, setExploreNow] = useState(false);
@@ -819,7 +817,7 @@ export function QuickCapture({ main }: { main?: MainCapture }) {
     // 分类，与装饰层同步）；点击取消的名字不归不建不剥（同装饰层）。
     // `/待办` token（2026-10-28）：todo=true 并进 metadata（与右键「转为待办」
     // 同标记），新建/召回编辑同生效
-    const { title, body: parsedBody, tags, category: inlineCat, newCats, askSearch: askTok, exploreNow: exploreTok, todo: todoTok, today: todayTok, loop, projectPush, defer } = parseInput(
+    const { title, body: parsedBody, tags, category: inlineCat, newCats, exploreNow: exploreTok, todo: todoTok, today: todayTok, loop, projectPush, defer } = parseInput(
       mdOut,
       catsRef.current,
       // skip = 分类取消集 ∪ 推送取消集（QuickCat/QuickPush 各自的点击取消，
@@ -874,7 +872,7 @@ export function QuickCapture({ main }: { main?: MainCapture }) {
     if (direct) {
       const destination = inlineCat ?? (b?.itemId ? null : category);
       if (sent || projRow || projectPush || loop || todoTok || defer ||
-          destination === ASK_CATEGORY || destination === EXPLORE_CAT || destination === SCHEDULE_CAT ||
+          destination === EXPLORE_CAT || destination === SCHEDULE_CAT ||
           parseDelayToken(mdOut, undefined, cancelledDelayOf(editorRef.current))) {
         toast.error(t("run.conflict"));
         return;
@@ -936,9 +934,6 @@ export function QuickCapture({ main }: { main?: MainCapture }) {
         // 是本次显式表达，无 token 不带该键（原 deferRoute 保留/解除态不洗）。
         // 键不在这里落：在下方 update 处经 withDeferKeys 合并后写（`/稍后`
         // 一律永久稍后，要清掉行上原有的 deferUntil，删键得有整列）
-        // 召回编辑时手敲 `/疑问` 也算分类时刻指定（2026-10-27 collector_05fa4c36）；
-        // `/疑问 联网` 参数词（collector_73102211）恒意图联网，与提示行开关取或
-        ...(cat.category === ASK_CATEGORY ? askOptsMeta(askSearch || askTok) : {}),
         // 立即探索（2026-11-02 collector_269f99a5）：召回编辑手敲 `/探索 现在`
         // /开关开 → 保存即触发（写 requested，路由 SSE 秒级派发）
         ...(cat.category === EXPLORE_CAT && (exploreNow || exploreTok) ? exploreNowMeta() : {}),
@@ -1056,9 +1051,6 @@ export function QuickCapture({ main }: { main?: MainCapture }) {
       // 分类使用记账（同上：联想「常用排前」数据源，新建分支同接）
       if (cat.category) noteCatUsed(cat.category);
       if (todoTok) noteCatUsed(TODO_CAT);
-      // 归入疑问 = 自动问询的联网选择留档（2026-10-27 collector_05fa4c36：
-      // 默认不联网，`/疑问` 提示行里可开；`/疑问 联网` 参数词 collector_73102211
-      // 恒意图联网，与开关取或）
       // `/定时` 显式触发（2026-11-02 用户需求）：归类 SCHEDULE_CAT 后 schedule
       // 化——有时间/循环表达即登记调度（source 换调度器认领口径）；无时间只
       // 归类（toast 提示补时间，条目在定时视图可见等待编辑补充）。
@@ -1072,7 +1064,6 @@ export function QuickCapture({ main }: { main?: MainCapture }) {
         : (!men.shareToUid || isAgentShare(men.shareToUid)) && (delayTok || cat.category === SCHEDULE_CAT)
           ? scheduleFieldsFor(title, body, cancelledWhenOf(editor), delayTok)
           : null;
-      const askMeta = cat.category === ASK_CATEGORY ? askOptsMeta(askSearch || askTok) : {};
       // 立即探索（2026-11-02 collector_269f99a5）：开关/参数词 → 保存即写
       // requested，路由 SSE 订阅探索分类行秒级唤醒派发
       const expMeta = cat.category === EXPLORE_CAT && (exploreNow || exploreTok) ? exploreNowMeta() : {};
@@ -1097,7 +1088,6 @@ export function QuickCapture({ main }: { main?: MainCapture }) {
               // 扫顶层键滚动/弹提醒，与调度侧双写打架——调度配置只归 schedule）
               ...(cat.category === SCHEDULE_CAT ? {} : (due ?? {})),
               ...cat.meta,
-              ...askMeta,
               ...expMeta,
               ...(todoTok ? { todo: true } : {}),
               // `/今日`（2026-11-21 collector_019f9b06）：todo+todayAt 一并落
@@ -1142,7 +1132,6 @@ export function QuickCapture({ main }: { main?: MainCapture }) {
             {
               ...(due ?? {}),
               ...cat.meta,
-              ...askMeta,
               ...expMeta,
               ...(todoTok ? { todo: true } : {}),
               ...(todayTok ? { todayAt: Date.now() } : {}),
@@ -1166,7 +1155,6 @@ export function QuickCapture({ main }: { main?: MainCapture }) {
             ...(due ?? {}),
             ...cat.meta,
             ...execution.meta,
-            ...askMeta,
             ...expMeta,
             ...(todoTok ? { todo: true } : {}),
             ...(todayTok ? { todayAt: Date.now() } : {}),
@@ -1183,19 +1171,9 @@ export function QuickCapture({ main }: { main?: MainCapture }) {
         archived: false,
         createdAt,
       });
-      // quick 直接触发的疑问归类：本窗即时问询（2026-10-23 实锤「quick 归类
-      // 疑问后首页横幅迟迟不出」——watcher 挂主窗，主窗没开/挂起的空窗期没
-      // 人问；这里 fire-and-forget 自己问自己写回，主窗 watcher 复核兜底）
-      if (!main && cat.category === ASK_CATEGORY)
-        askItemFromQuick(
-          nid,
-          `${title ? title + "\n\n" : ""}${body}`,
-          { ...(due ?? {}), ...cat.meta, ...askMeta },
-          askSearch
-        );
       // @agent 派活（2026-10-25 collector_c77a2ef7 起；2026-10-28 @ 即发送改
       // 经 resolveMentions 统一消费，target 直传不再重扫原文；fire-and-forget
-      // 不阻塞关窗——同疑问归类模式）
+      // 不阻塞关窗——后台处理）
       if (men.agent || men.agentIntent)
         void dispatchAgent(
           { id: nid, title, body, source, metadata: { ...(due ?? {}), ...cat.meta, ...execution.meta } },
@@ -1376,7 +1354,6 @@ export function QuickCapture({ main }: { main?: MainCapture }) {
           }
           setSaved(false);
           setStashCount(readQuickStash().length); // 唤起刷新草稿栈指示（collector_27b0e4b1）
-          setAskSearch(false); // 每次唤起从「不联网」起（2026-10-27 默认不联网）
           // 「交给路由 Agent」开关每次唤起回默认关 + touched 复位（2026-12-13
           // collector_4d4fcfc4——默认面 = 所有记录只进收集箱；召回编辑态的显示
           // 值不追绑定快照，没拨过就不碰键）
@@ -2122,8 +2099,6 @@ export function QuickCapture({ main }: { main?: MainCapture }) {
         <CatHintBar
           editor={editor}
           cats={categories}
-          askSearch={askSearch}
-          onAskSearchChange={setAskSearch}
           exploreNow={exploreNow}
           onExploreNowChange={setExploreNow}
           chipCat={recallingItem ? null : category}

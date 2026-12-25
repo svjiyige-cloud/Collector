@@ -42,7 +42,6 @@ export type SettingsGroupId =
 /** 三级视图 id（壳内切换，见 SettingsEntry 的 subView）。 */
 export type SettingsSubView =
 	| "catLog"
-	| "learnLog"
 	| "voiceLog"
 	| "trash"
 	| "updates"
@@ -84,9 +83,6 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
   // 「设置」
   { id: "profile", label: "settings.group.profile.label", desc: "settings.group.profile.desc", icon: UserRound, show: () => false },
   { id: "upd", label: "settings.group.upd.label", desc: "settings.group.upd.desc", icon: RefreshCw, show: () => isDesktop || isAndroidApp },
-  // ai 组（2026-11-04 collector_8b001a95 起组不再随 JEV_ARCHIVED 整组退场：
-  // 组内疑问自动处理与 jev 无关；jev 系块各自块级隐藏，见 SettingsEntry/索引
-  // 条目的 show——2026-10-26 首次归档时是整组隐藏）
   { id: "ai", label: "settings.group.ai.label", desc: "settings.group.ai.desc", icon: Sparkles, show: () => true },
   { id: "voice", label: "settings.group.voice.label", desc: "settings.group.voice.desc", icon: Mic, show: () => true },
   { id: "rec", label: "settings.group.rec.label", desc: "settings.group.rec.desc", icon: Notebook, show: () => true },
@@ -100,7 +96,7 @@ export type SettingHit = {
   /** 设置项 label 的 i18n key（渲染与匹配都经 t 翻译）。 */
   label: string;
   group: SettingsGroupId;
-  /** 三级视图直达（归类记录 / 学习记录 / 最近删除 / 更新包管理）。 */
+  /** 三级视图直达（归类记录 / 最近删除 / 更新包管理）。 */
   sub?: SettingsSubView;
   /** 检索关键词的 i18n key（近义词、说明关键词；中英各写一份）。 */
   keywords?: string;
@@ -136,8 +132,6 @@ export const SETTINGS_INDEX: SettingHit[] = [
   { id: "mcpInstall", label: "settings.index.mcpInstall", group: "agent", sub: "mcpInstall", keywords: "settings.index.mcpInstall.kw", show: () => isDesktop },
   // 私有 Agent 服务器（2026-11-01 每用户一台 + 专属 AI key）：全员各配各的
   { id: "pvAgent", label: "settings.index.pvAgent", group: "agent", sub: "pvAgent", keywords: "settings.index.pvAgent.kw" },
-  // @collector 问答（2026-11-04 collector_87ecdde3）：处理中指示开关
-  { id: "agentChat", label: "settings.index.agentChat", group: "agent", keywords: "settings.index.agentChat.kw" },
   // team：整块一个搜索项（团队列表 + 新建 + 切换都在同一块，锚点 set-team）
   { id: "team", label: "settings.index.team", group: "team", keywords: "settings.index.team.kw" },
   // 团队共享 Agent 开关（2026-11-03 collector_9ba8eb90）：仅当前团队
@@ -155,8 +149,6 @@ export const SETTINGS_INDEX: SettingHit[] = [
   // ai（归档隐藏 2026-10-26：组与索引随 JEV_ARCHIVED 退出，恢复即回来）
   { id: "autoCat", label: "settings.index.autoCat", group: "ai", keywords: "settings.index.autoCat.kw", show: () => !JEV_ARCHIVED },
   { id: "autoRun", label: "settings.index.autoRun", group: "ai", keywords: "settings.index.autoRun.kw", show: () => isDesktop && !JEV_ARCHIVED },
-  // 疑问自动处理（与 jev 无关，不挂 JEV_ARCHIVED）
-  { id: "askAuto", label: "settings.index.askAuto", group: "ai", keywords: "settings.index.askAuto.kw" },
   { id: "digestAuto", label: "settings.index.digestAuto", group: "ai", keywords: "settings.index.digestAuto.kw" },
   { id: "voiceFix", label: "settings.index.voiceFix", group: "voice", keywords: "settings.index.voiceFix.kw" },
   { id: "voiceHotwords", label: "settings.index.voiceHotwords", group: "voice", keywords: "settings.index.voiceHotwords.kw" },
@@ -165,7 +157,6 @@ export const SETTINGS_INDEX: SettingHit[] = [
   // web 无按住键概念——show 与 SettingsEntry 渲染同口径
   { id: "quickVoiceKey", label: "settings.index.quickVoiceKey", group: "voice", keywords: "settings.index.quickVoiceKey.kw", show: () => isDesktop },
   { id: "catLog", label: "settings.index.catLog", group: "ai", sub: "catLog", keywords: "settings.index.catLog.kw", show: () => !JEV_ARCHIVED },
-  { id: "learnLog", label: "settings.index.learnLog", group: "ai", sub: "learnLog", keywords: "settings.index.learnLog.kw", show: () => !JEV_ARCHIVED },
   { id: "voiceLog", label: "settings.index.voiceLog", group: "voice", sub: "voiceLog", keywords: "settings.index.voiceLog.kw" },
   // rec
   // chainRecord 端门控（多端适配审查 collector_dbf7bb90）：连续记录只在

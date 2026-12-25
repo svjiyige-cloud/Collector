@@ -73,9 +73,6 @@ export interface ImportEntry {
   category: string | null;
   /** 段内 `+新分类` 声明生效的新名（2026-10-20，词表没有的）——调用方追加词表。 */
   newCats: string[];
-  /** 段内 `/疑问 联网` 参数词（2026-10-27 collector_73102211）——落库并入
-   *  metadata.askOpts；参数词已随 parseInput 从 title/body 剥除。 */
-  askSearch: boolean;
   /** 段内 `/待办` token（2026-10-28）——落库打 metadata.todo；token 已随
    *  parseInput 从 title/body 剥除（固定词无词表门）。 */
   todo: boolean;

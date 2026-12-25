@@ -1,7 +1,7 @@
 import { useEditorState } from "@tiptap/react";
 import type { Editor } from "@tiptap/react";
 import { Bot, FolderGit2, UserRound } from "lucide-react";
-import { selfMentions, unmatchedMentions, teamAgentMentioned, collectorMentioned, macMentioned, projectMentionOf } from "@/lib/quick-mention";
+import { selfMentions, unmatchedMentions, teamAgentMentioned, macMentioned, projectMentionOf } from "@/lib/quick-mention";
 import { useT } from "@/i18n";
 
 /**
@@ -22,12 +22,12 @@ export function MentionHintBar({ editor, warningsOnly = false }: { editor: Edito
 		editor,
 		selector: ({ editor: e }) =>
 			e && e.view
-				? { self: selfMentions(e.state), unknown: unmatchedMentions(e.state), team: !warningsOnly && teamAgentMentioned(e.state), collector: !warningsOnly && collectorMentioned(e.state), mac: !warningsOnly && macMentioned(e.state), proj: warningsOnly ? null : projectMentionOf(e.state) }
-				: { self: [], unknown: [], team: false, collector: false, mac: false, proj: null },
+				? { self: selfMentions(e.state), unknown: unmatchedMentions(e.state), team: !warningsOnly && teamAgentMentioned(e.state), mac: !warningsOnly && macMentioned(e.state), proj: warningsOnly ? null : projectMentionOf(e.state) }
+				: { self: [], unknown: [], team: false, mac: false, proj: null },
 	});
 	// @ 自己点名提示（2026-10-28 collector_ff833ffe 用户定稿「@ 自己就提示
 	// 一下忽略」）：命中自己的 token 不高亮不发送，在此解释——无动作按钮
-	if (!scan || (!scan.self.length && !scan.unknown.length && !scan.team && !scan.collector && !scan.mac && !scan.proj)) return null;
+	if (!scan || (!scan.self.length && !scan.unknown.length && !scan.team && !scan.mac && !scan.proj)) return null;
 	const tok = scan.unknown[0];
 	return (
 		<div className="flex flex-col px-1 text-[11px] leading-4 text-muted-foreground">
@@ -35,14 +35,6 @@ export function MentionHintBar({ editor, warningsOnly = false }: { editor: Edito
 				<div className="flex items-center gap-1.5">
 					<Bot className="size-3 shrink-0 text-primary/70" />
 					<span>{t("ed.hint.mentionTeamAgentLine")}</span>
-				</div>
-			)}
-			{/* @collector 正向提示（2026-11-04 collector_87ecdde3）：问答不是派活
-			    ——保存即提问，后台处理后答案在右上角浮窗展示 */}
-			{scan.collector && (
-				<div className="flex items-center gap-1.5">
-					<Bot className="size-3 shrink-0 text-primary/70" />
-					<span>{t("ed.hint.mentionCollectorLine")}</span>
 				</div>
 			)}
 			{/* @mac 正向提示（2026-11-04 collector_162a93ca）：保存即定向投

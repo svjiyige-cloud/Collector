@@ -13,8 +13,6 @@ import { cardExcerpt, cardTitle } from "@/lib/cards";
 import { NO_IME_SUGGEST } from "@/lib/input-attrs";
 import { buildCatTree, cleanCatSegment, filterCatTree, lastSeg, systemCatLabel } from "@/lib/cats";
 import { db } from "@/lib/realtime";
-import { ASK_CATEGORY, askOptsMeta } from "@/lib/ask";
-import { forceLearnDesc, learnOnFixEnabled } from "@/lib/cat-learn";
 import { moveToInbox } from "@/features/items/actions";
 import type { Item } from "@/lib/realtime";
 
@@ -155,7 +153,7 @@ export function CategoryPopover({
 
   /** 归类写回（null = 取消归类）——多选全量单事务写入。**分类来源留档**
    * （2026-10-06 用户需求「每个条目要记录分类来源，是手工还是 ai」）：
-   * metadata.catOrigin = {src:"manual", at}——自学习的语料判定与追溯依据；
+   * metadata.catOrigin = {src:"manual", at}——记录来源；
    * 取消归类删键（回未分类，来源无意义）。spread 保留其他键。
    * 归入同时清 autoCat.pending（2026-10-07 用户需求「手动归类后审查条消
    * 失」）：手动归类即结束审查，判断档保留（归类记录可查）。
@@ -164,9 +162,7 @@ export function CategoryPopover({
    * 一侧——只写 category 两边都看不见；「归类 = 收纳」，进了明确分类就
    * 离开归档暂存区（归档视图消失、分类视图立即可见）。取消归类不动
    * archived（收集箱语义不变）。
-   * **纠正即学**（2026-10-07 用户需求「拒绝/改派 AI 结果后立即重学描述」
-   * 默认开）：改派 AI 归过（catOrigin.src==="ai"）或建议过（autoCat.cat
-   * 与旧分类一致）的条目 → force 重学目标分类（多选去重一次）。 */
+   */
   const apply = (cat: string | null) => {
     if (items.length === 0) return;
     setLocal(cat);
@@ -182,11 +178,6 @@ export function CategoryPopover({
           // 用户主动归类 = 留下来的决定，条目进分类视图、不再挂分组）
           delete meta.recalledAt;
           delete meta.recalledTo;
-          // 归入疑问 = 自动问询不联网留档（2026-10-27 collector_05fa4c36 默认
-          // 不联网；2026-11-03 collector_654e9852 用户定案「不需要选择开关，
-          // 直接归入」——浮窗不再弹联网确认区，直归落默认 false；要联网走
-          // 快录/编辑分类提示行的开关或 `/疑问 联网`，归入后 Q&A 面板可再拨）
-          if (cat === ASK_CATEGORY) Object.assign(meta, askOptsMeta(false));
           const mark = meta.autoCat as Record<string, unknown> | undefined;
           if (mark && mark.pending === true) {
             // autoCat 引用共享（浅 spread），重建一个不带 pending 的
@@ -202,16 +193,7 @@ export function CategoryPopover({
         });
       })
     );
-    // 纠正即学（写回后触发——force 全量重学该分类吸收边界样本）
-    if (cat !== null && learnOnFixEnabled()) {
-      const fixed = items.some(
-        (it) =>
-          it.category !== cat &&
-          ((it.metadata?.catOrigin as { src?: string } | undefined)?.src === "ai" ||
-            (it.metadata?.autoCat as { cat?: string } | undefined)?.cat === it.category)
-      );
-      if (fixed) void forceLearnDesc(cat);
-    }
+
   };
   /** 菜单点选即归入并关闭（菜单语义：任何选择都给明确反馈；单条点已勾选
    *  = 取消归类，多选点选即全量归入——单/多统一路径。归入的 toast 由
@@ -226,10 +208,6 @@ export function CategoryPopover({
       void moveToInbox(items);
       return;
     }
-    // 疑问/探索与普通分类同路径直接归入（2026-11-03 collector_654e9852 用户
-    // 定案「不需要选择开关，直接归入」——推翻 2026-10-27 疑问联网确认区与
-    // 2026-11-02 探索立即确认区）：疑问落默认不联网留档（见 apply）、探索
-    // 不写 explore 记录 = idle 等手动点徽标触发
     apply(cat);
     closeWithIme();
     onCategorized?.(cat);
@@ -597,8 +575,7 @@ export function CategoryPopover({
             （触屏焦点转移会收软键盘——quick chip 同款教训）。
             展开过渡（2026-10-14 用户反馈「浮现突兀」）：grid-rows 0fr→1fr
             高度平滑 + 淡入（DOM 常驻防高度跳变，收起态 pointer-events 关）。
-            （疑问/探索的联网·立即确认区已撤——2026-11-03 collector_654e9852
-            用户定案「不需要选择开关，直接归入」，点选即写库关闭） */}
+            点选即写库关闭） */}
         {parentContext && (
           <div
             className={cn(

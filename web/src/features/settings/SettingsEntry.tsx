@@ -129,8 +129,7 @@ import {
   NoticeNotifySetting,
   ChainRecordSetting,
 } from "./misc-settings";
-import { AutoCategorySetting, AskAutoSetting, DigestAutoSetting } from "./ai-settings";
-import { AgentChatSetting } from "./agent-chat-setting";
+import { AutoCategorySetting, DigestAutoSetting } from "./ai-settings";
 import { SettingCheck } from "./SettingCheck";
 import { TriggerWordsSetting } from "./trigger-settings";
 import { AutoRunSetting } from "./auto-run-settings";
@@ -139,7 +138,6 @@ import { SKIP_DELETE_KEY, skipDeleteConfirm } from "./consts";
 import { NewShortcutSetting, GlobalShortcutSetting } from "./shortcut-settings";
 import { AutoCatLogView } from "./auto-cat-log";
 import { AuditLogView } from "./audit-log";
-import { LearnLogView } from "./learn-log";
 import { SaveSoundSetting, VoiceFixSetting, QuickVoiceKeySetting, VoiceHotwordsSetting } from "./voice-settings";
 import { VoiceLogView } from "./voice-log-view";
 import { TrashView } from "./trash-view";
@@ -156,7 +154,6 @@ const SENSITIVE_SUBS: SettingsSubView[] = ["updates", "members", "auditLog"];
 
 const SUB_VIEWS = {
   catLog: AutoCatLogView,
-  learnLog: LearnLogView,
   voiceLog: VoiceLogView,
   updates: UpdatesManagerView,
   auditLog: AuditLogView,
@@ -214,7 +211,7 @@ export function SettingsEntry({
   const [selection, setSelection] = useState<SettingsGroupId | null>(null);
   // 宽屏默认展示通用，窄屏先展示设置列表。
   const group = selection ?? "look";
-  /** 三级视图（壳内切换，见 DialogContent 注释）：归类记录 / 学习记录 / 最近删除。 */
+  /** 三级视图（壳内切换，见 DialogContent 注释）：归类记录 / 最近删除。 */
   const [subView, setSubView] = useState<SettingsSubView | null>(null);
   /** 搜索结果跳转的锚点目标（进组后 scrollIntoView + 闪一下高亮）。 */
   const [focusId, setFocusId] = useState<string | null>(null);
@@ -658,11 +655,6 @@ export function SettingsEntry({
                 <div id="set-pvAgent" className="flex flex-col gap-5">
                   <PvAgentEntry onOpen={() => setSubView("pvAgent")} />
                 </div>
-                {/* @collector 问答（2026-11-04 collector_87ecdde3）：处理中
-                    右上角指示开关（关=完全静默，答案照常浮窗展示） */}
-                <div id="set-agentChat" className="flex flex-col gap-5">
-                  <AgentChatSetting />
-                </div>
                 {superAdmin && !isAndroidApp && !isIOSApp && (
                   <div id="set-routerStatus" className="flex flex-col gap-5">
                     <RouterStatusSetting />
@@ -716,14 +708,10 @@ export function SettingsEntry({
             )}
             {group === "ai" && (
               <>
-                {/* Jev 自动归类（云端偏好，新增条目后台挑分类）——jev 链路
-                    归档态块级隐藏（组不随它整组退场：组内还有非 jev 的
-                    疑问自动处理，2026-11-04 起组 show 不再挂 JEV_ARCHIVED） */}
                 {!JEV_ARCHIVED && (
                   <div id="set-autoCat" className="flex flex-col gap-5">
                     <AutoCategorySetting
                       onOpenCatLog={() => setSubView("catLog")}
-                      onOpenLearnLog={() => setSubView("learnLog")}
                     />
                   </div>
                 )}
@@ -735,13 +723,6 @@ export function SettingsEntry({
                     <AutoRunSetting />
                   </div>
                 )}
-                {/* 疑问自动处理（云端偏好 askAuto，默认开，2026-11-04
-                    collector_8b001a95：允许用户关闭自动 AI 问询——有些疑问
-                    想拿去别处问；关 = watcher/quick 都不问，Q&A 面板手动
-                    问不受影响） */}
-                <div id="set-askAuto" className="flex flex-col gap-5">
-                  <AskAutoSetting />
-                </div>
                 {/* 总结自动弹出（云端偏好 digestAuto，2026-11-14：任何方式
                     关闭总结弹窗即自动关——跨端压制连环弹；这里重新打开） */}
                 <div id="set-digestAuto" className="flex flex-col gap-5">
@@ -809,7 +790,7 @@ export function SettingsEntry({
                 <div id="set-autoSpacing" className="flex flex-col gap-5">
                   <AutoSpacingSetting />
                 </div>
-                {/* 快录触发词（2026-10-29 collector_90311304：？ 前缀触发疑问 +
+                {/* 快录触发词（2026-10-29 collector_90311304：分类别名与
                     中英双语系统分类触发词 + 云端可调，实时生效） */}
                 <TriggerWordsSetting />
                 {/* 总结回顾入口已退役（2026-10-28 collector_db1dbea9 用户

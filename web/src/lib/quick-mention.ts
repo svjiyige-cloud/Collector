@@ -16,7 +16,6 @@ import {
 	resetMentionListCache,
 	MENTION_SCAN,
 	TEAM_AGENT_ALIAS,
-	COLLECTOR_AGENT_ALIAS,
 	MAC_AGENT_ALIAS,
 	localProjectMentionsEnabled,
 	classifyMentions,
@@ -329,10 +328,6 @@ export const macMentioned = (state: EditorState): boolean => {
 	return hit;
 };
 
-/** 文档中是否 @ 了内置 Collector 问答 Agent（MentionHintBar 正向提示用，
- *  2026-11-04 collector_87ecdde3）：命中即提示「保存即提问，答案右上角浮窗
- *  展示」——让用户知道这个 @ 触发的是问答不是派活。内置别名恒有效，无
- *  名单门（teamAgentMentioned 要查开关，这里不用）。 */
 /** 文档中首个 @<项目名>/@<name>+ 命中（MentionHintBar 正向提示用，2026-11-04
  *  collector_f0874721「@ 后边输入边匹配提示」）：返回项目派活命中（name =
  *  项目名，create = 尾 + 新建形态；generic = 裸 @+——语义与 @mac 全同，
@@ -372,30 +367,6 @@ export function projectMentionOf(state: EditorState): {
 	});
 	return hit;
 }
-
-export const collectorMentioned = (state: EditorState): boolean => {
-	const low = COLLECTOR_AGENT_ALIAS.toLowerCase();
-	let fence = false;
-	let hit = false;
-	state.doc.descendants((node) => {
-		if (hit || !node.isTextblock || node.type.name === "codeBlock") return;
-		for (const ln of node.textContent.split("\n")) {
-			if (/^\s*(?:```|~~~)/.test(ln)) {
-				fence = !fence;
-				continue;
-			}
-			if (fence) continue;
-			const masked = maskInlineCode(maskQuoted(ln), true);
-			for (const m of masked.matchAll(MENTION_SCAN)) {
-				if (m[1]!.toLowerCase() === low) {
-					hit = true;
-					return;
-				}
-			}
-		}
-	});
-	return hit;
-};
 
 export const QuickMention = Extension.create({
 	name: "quickMention",

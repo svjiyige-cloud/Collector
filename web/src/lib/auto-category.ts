@@ -15,7 +15,7 @@ import { db, type Item } from "@/lib/realtime";
 import { GW_URL } from "@/lib/relay";
 import { ticketEndpoint } from "@/lib/relay";
 import { logDiag, fetchFailHint } from "@/lib/diag";
-import { readCatDescs } from "@/lib/cat-learn";
+import { readCatDescs } from "@/lib/category-descriptions";
 import { gwToken } from "@/lib/platform-auth";
 
 const SEEN_KEY = "collector:autoCat:lastSeen";
@@ -173,7 +173,7 @@ async function sweep(): Promise<void> {
 async function classify(
   it: Item
 ): Promise<{ category: string | null; confidence: number; ms?: number }> {
-  // 分类描述随词表发给 jev（2026-10-06 自学习）：criteria 里有意图特征，
+  // 分类描述随词表发给 jev（分类描述）：criteria 里有意图特征，
   // 「生意」这类自定义分类才分得动（镜像读——Main 的 useSetting 焐热）
   const descs = readCatDescs();
   const descriptions: Record<string, string> = {};

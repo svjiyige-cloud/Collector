@@ -21,6 +21,7 @@ export interface AgentDispatchArgs {
   cwd: string;
   /** 任务书（条目正文 + 回写指令），≤8000 字符。 */
   text: string;
+  assignment?: { ids: string[]; project: string; create: boolean };
   /** 目标设备别名（cchive v4）；缺省 = 本地优先（Mac 在线投 Mac，离线
    *  hong1 自己跑）。 */
   device?: string;

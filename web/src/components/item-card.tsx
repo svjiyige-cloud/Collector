@@ -30,7 +30,6 @@ import { openCardActionMenu, openItemLongPressMenu, deferHoldOn, openExternal, r
 import { DeferBadge, DeferRow } from "./defer-badge";
 import { useEnterPulse, useExitKeep } from "@/lib/enter-exit";
 import { DISPLAY_SLOTS, displayOf, displayOrder, type DisplaySlot } from "@/lib/card-display";
-import { ASK_CATEGORY, readAsk } from "@/lib/ask";
 import { VoiceFixBadge, VoiceFixErrorBadge, VoiceFixTrigger } from "@/components/voice-fix-badge";
 import { acceptAutoCat, copyItemRich, dismissAutoCat, pendingCatOf } from "@/features/items/actions";
 import { JEV_ARCHIVED } from "@/lib/jev-archived";
@@ -217,11 +216,6 @@ export function ItemCardBody({
       });
     else schedText = schedLabel;
   }
-  // 疑问条目的 AI 解答徽标（lib/ask 同源判定）
-  // 徽标口径 = 有实际解答轮次：askAuto 关闭态 sweep/quick 写的空 rounds
-  // 骨架占位（挡旧版端自动问询，lib/ask.ts）不是解答，不亮徽标
-  const askBadge =
-    item.category === ASK_CATEGORY && (readAsk(item)?.rounds.length ?? 0) > 0;
   // 语音渠道 / AI 整理标记（2026-10-07 用户需求「渠道能看出是语音记录的」
   // +「AI 优化后条目要有变化」）：标签行小徽标，与 AI 解答徽标同区
   const voiceMark = item.source === "quick-voice";
@@ -606,7 +600,7 @@ export function ItemCardBody({
     : link ? "link" : img ? "image" : cmd || fence ? "code"
     : attachment ? "file" : url ? "link" : "note";
   const rowOthers = !!(
-    due || tags.length > 0 || askBadge || voiceMark || fixMark || fixErr || agentLabel || (aiNoteMark && !followUp) ||
+    due || tags.length > 0 || voiceMark || fixMark || fixErr || agentLabel || (aiNoteMark && !followUp) ||
     routeBadge || sentMark || sharedMark || replyTo || sharedReadState || sharedProc || sched || doneBy ||
     todayMark || routeNowLive || run
   );
@@ -751,7 +745,7 @@ export function ItemCardBody({
             </button>
           )}
           {/* 发送徽标（2026-10-28 collector_1b50cca5）：发给谁一眼可辨——sky
-              与疑问 primary 区分；点开卡片进发件端查看预览。
+              点开卡片进发件端查看预览。
               2026-11-02 collector_0ee50335 抽公共件 SentBadge（已发送视图
               「已隐藏」分组的消息卡同款——无组头、跨收件人混排，徽标是
               唯一身份来源），样式/文案单点 */}
@@ -864,14 +858,6 @@ export function ItemCardBody({
                 <span className="ml-1 opacity-80">{replyTo}</span>
               </span>
             </button>
-          )}
-          {/* AI 已答徽标（2026-10-06 疑问问询）：疑问条目获 AI 解答的标识，
-              点卡片进 Q&A 面板（不进编辑器） */}
-          {askBadge && (
-            <span className="inline-flex items-center gap-1 rounded-full border border-primary/30 bg-primary/10 py-0.5 pl-1.5 pr-2 text-[11px] leading-4 text-primary">
-              <Sparkles className="size-3 shrink-0" />
-              {t("card.aiAnswer")}
-            </span>
           )}
           {agentLabel && <AgentBadge source={item.source} labeled />}
           {/* 「今日」执行标识（2026-11-23 collector_fe774c39）：搜索结果待办组

@@ -62,8 +62,6 @@ const en = {
     "quick ask failed (falling back to main window): {msg} (same-origin GET HTTP {status})",
   "diag.msg.askQuickFailHintNetwork":
     "quick ask failed (falling back to main window): {msg} (same-origin GET also unreachable → local network down)",
-  "diag.msg.catLearned": "Learned '{name}' ({n} samples {ms}ms)",
-  "diag.msg.catLearnFail": "Learning '{name}' failed: {msg}",
   "diag.msg.catCrossFail": "Cross-validation failed: {msg}",
   "diag.msg.autoRunDispatched":
     "Dispatched {id} (category '{cat}' → {cwd}, landed {where})",

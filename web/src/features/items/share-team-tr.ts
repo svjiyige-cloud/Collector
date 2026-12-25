@@ -46,8 +46,8 @@ export async function translateForShare(
 		// 2026-11-07 collector_a81ab210 挤行/截断时代产物）当缺失重翻
 		if (translations[m.account_id]?.text && translations[m.account_id]?.v === TR_STRUCT_V) continue;
 		try {
-			const { askAI } = await import("@/lib/ask");
-			const { answer } = await askAI(translatePrompt(content, target));
+			const { generateContent } = await import("@/lib/content");
+			const { answer } = await generateContent(translatePrompt(content, target));
 			const text = answer.trim();
 			// 空回执 / 已是目标语言（哨兵或模型复述原文）→ 不落假译文；译文
 			// 书写系别与目标不符（模型回了段解释而非翻译，2026-11-02

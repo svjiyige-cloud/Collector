@@ -5,7 +5,6 @@
 @import "../vendor/ui/styles/interactions.css";
 @import "../vendor/ui/styles/view-transition.css";
 @import "./css/task-editor.css";
-@import "./css/ask-panel.css";
 @import "./css/quick-cat.css";
 @import "./css/voice.css";
 @import "./css/motions.css";
@@ -422,12 +421,9 @@ html.quick-overlay body {
 	animation: card-flash 1.6s ease-out;
 }
 
-/* 疑问 Q&A 面板样式（.ask-md 渲染 / .ask-caret 流式光标 / .ask-panel 选区）
-   已拆至 css/ask-panel.css（2026-10-24——行数守卫余量），头部 @import 引入 */
-
 /* 触屏端隐藏滚动条（2026-10-07 用户反馈「移动端首页两个滚动条，不需要」）：
    touch 交互滚动自明，滚动条纯视觉噪音（原生 app 也不显示）——html 页面
-   滚动与内层 overflow 容器（设置三级视图/Q&A 面板等）一并隐藏；桌面
+   滚动与内层 overflow 容器（设置三级视图等）一并隐藏；桌面
    （hover:hover）保留 */
 @media (hover: none) {
 	* {

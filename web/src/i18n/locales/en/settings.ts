@@ -32,7 +32,7 @@ const en = {
   "settings.group.upd.label": "Version updates",
   "settings.group.upd.desc": "Check / package management",
   "settings.group.ai.label": "AI features",
-  "settings.group.ai.desc": "Q&A / auto-categorize / dispatch",
+  "settings.group.ai.desc": "Daily, weekly and monthly summaries",
   "settings.group.voice.label": "Voice",
   "settings.group.voice.desc": "AI cleanup / improvement log",
   "settings.group.rec.label": "Recording",
@@ -44,7 +44,6 @@ const en = {
 
   // ─── Sub-view titles ───
   "settings.sub.catLog": "Categorization log",
-  "settings.sub.learnLog": "Learning log",
   "settings.sub.voiceLog": "Voice improvement log",
   "settings.sub.updates": "Update packages",
   "settings.sub.auditLog": "Change log",
@@ -149,13 +148,11 @@ const en = {
   "settings.index.updates": "Update packages",
   "settings.index.autoCat": "Auto-categorize",
   "settings.index.autoRun": "Auto dispatch by category",
-  "settings.index.askAuto": "Auto answer questions",
   "settings.index.digestAuto": "Auto digest popup",
   "settings.index.voiceFix": "Voice transcript AI cleanup",
   "settings.index.voiceHotwords": "Voice hotwords",
   "settings.index.quickVoiceKey": "Desktop push-to-talk key",
   "settings.index.catLog": "Categorization log",
-  "settings.index.learnLog": "Learning log",
   "settings.index.voiceLog": "Voice improvement log",
   "settings.index.chainRecord": "Chain recording",
   "settings.index.saveSound": "Save sound",
@@ -197,18 +194,16 @@ const en = {
   "settings.index.updates.kw": "installer, version, COS, R2, cleanup",
   "settings.index.autoCat.kw": "jev, confidence, category, inbox",
   "settings.index.autoRun.kw": "route, dispatch, session, cchive, project, directory, agent, auto, run",
-  "settings.index.askAuto.kw": "question, answer, ask, ai, auto, chatgpt, off, disable",
   "settings.index.digestAuto.kw": "digest, summary, daily, weekly, monthly, popup, morning, off, disable",
   "settings.index.voiceFix.kw": "voice, transcript, asr, filler, slip, correction",
   "settings.index.voiceHotwords.kw": "voice, hotword, proper noun, whitelist, corpus, misrecognition",
   "settings.index.quickVoiceKey.kw": "voice, quick, desktop, hold, release, space, option, speak",
   "settings.index.catLog.kw": "judgment, confidence, correction",
-  "settings.index.learnLog.kw": "description, model, prompt, cross-validation",
   "settings.index.voiceLog.kw": "voice, asr, transcript, cleanup, correction, copy",
   "settings.index.chainRecord.kw": "quick, save, collapse, sheet",
   "settings.index.saveSound.kw": "chime, sound, ding, new, effect",
   "settings.index.autoSpacing.kw": "space, CJK, layout",
-  "settings.index.catTriggers.kw": "trigger, keyword, category, question, slash, todo",
+  "settings.index.catTriggers.kw": "trigger, keyword, category, slash",
   "settings.index.remind.kw": "notification, due, time, lead",
   "settings.index.remindAutoCat.kw": "remind, time, auto, category",
   "settings.index.remindDefAt.kw": "morning default time 9:30 bare date when",
@@ -380,11 +375,8 @@ const en = {
   "settings.ai.autoCat.desc":
     "New items are categorized by the judgment model (Jev) — only assigned at confidence ≥{pct}%, otherwise they stay in the inbox. Batch imports are skipped; offline saves are categorized once back online",
   "settings.ai.autoCat.check": "Auto-categorize new items (no forced guesses — uncertain stays in the inbox)",
-  "settings.ai.learnOnFix": "Re-learn the category description immediately after a correction (rejecting / reassigning an AI result)",
   "settings.ai.threshold": "Confidence threshold (suggest only at or above it)",
-  "settings.ai.learnModel": "Learning model (writes category descriptions)",
   "settings.ai.catLog": "View categorization log",
-  "settings.ai.learnLog": "Learning log",
   "settings.ai.autoRun.label": "Auto dispatch by category",
   "settings.ai.autoRun.desc":
     "When an item is categorized (AI suggestion confirmed / manual), a cchive session is started automatically in the target project per the routing table — the task brief carries the original text and write-back instructions, and the agent writes a summary back. Dispatch runs on desktop only (a Mac that stays on = always online); phone / web can view but don't dispatch",
@@ -402,10 +394,6 @@ const en = {
   "settings.ai.autoRun.add": "Add route",
   "settings.ai.autoRun.footer":
     "A prefix covers subcategories (dev includes dev/collector). {hint} Leave the device alias empty to use the Mac when online or hong1 otherwise. Up to 3 tasks run at once. Failed tasks retry after 10 minutes.",
-  "settings.ai.askAuto.label": "Auto answer questions",
-  "settings.ai.askAuto.desc":
-    "When off, items filed into the \"Questions\" category are no longer answered automatically by AI — for when you'd rather ask elsewhere (e.g. ChatGPT). Items still get filed; you can always ask manually in the Q&A panel",
-  "settings.ai.askAuto.check": "Auto answer items filed into Questions (off = file without answering)",
   "settings.ai.digestAuto.label": "Auto digest popup",
   "settings.ai.digestAuto.desc":
     "Closing a digest popup (any way you close it) turns this off automatically, and no device pops it up again. Read digests anytime from the top bar menu or Settings; turn this back on to resume the daily morning popup from the next day",
@@ -468,13 +456,10 @@ const en = {
   "settings.rec.autoSpacing.done": "Reformatted {n} existing items",
   "settings.rec.autoSpacing.already": "Existing items are already well formatted",
   "settings.triggers.label": "Quick triggers",
-  "settings.triggers.desc":
-    "Type `/word` in the editor to file into a category; a `?` files as a question only when combined with a trigger word (e.g. `?question content` — a bare ? doesn't trigger); built-in words are bilingual and edits apply instantly",
-  "settings.triggers.qmark": "Enable ?+trigger question shortcut (e.g. ?question; ? alone doesn't trigger)",
+  "settings.triggers.desc": "Type / followed by a keyword to choose a category. Customize the keywords below.",
   "settings.triggers.words": "Category triggers (`/word` files into the system category)",
   "settings.triggers.auto": "Auto-file words (a bare word in text files the item into its category and is stripped; line-start or after a space, clearing all disables it)",
   "settings.triggers.todoHint": "To-do is a marker, not a category (items enter the To-dos view, category unchanged)",
-  "settings.triggers.ask": "Web-search argument (`/question search` or `?question search` enables online answers)",
   "settings.triggers.explore": "Instant-research argument (`/explore now` enables dispatch-on-save)",
   "settings.triggers.addPh": "Add…",
   "settings.triggers.reset": "Reset",
@@ -506,12 +491,6 @@ const en = {
   "settings.noticeNotify.vibrate": "Alert vibration",
   "settings.noticeNotify.popup": "In-app island banner",
   "settings.noticeNotify.island": "System live island (Android, while unread)",
-  // @collector Q&A (2026-11-04 collector_87ecdde3): working-indicator toggle
-  "settings.agentChat.label": "Collector agent (@collector)",
-  "settings.agentChat.desc": "Type @collector in the input to ask or instruct — the agent uses tools to read your library and answer, or take actions; answers pop up in the top-right corner. \"Got it\" dismisses and syncs across devices.",
-  "settings.agentChat.check": "Show working indicator in the top-right corner (off = fully silent while processing; answers still show)",
-  "settings.index.agentChat": "Collector agent Q&A",
-  "settings.index.agentChat.kw": "collector ask question agent popup indicator library query @collector",
 
   // ─── Data ───
   "settings.data.cosImage.label": "Image storage",
@@ -596,7 +575,7 @@ const en = {
   "settings.catLog.judgedInbox": "Inbox (below {pct}%)",
   "settings.catLog.status": "Status: ",
   "settings.catLog.applied": "Applied — the item is still in this category",
-  "settings.catLog.correctedTo": "You corrected it to \"{cat}\"{at} — counted as a correction sample for learning",
+  "settings.catLog.correctedTo": "You corrected it to \"{cat}\"{at}",
   "settings.catLog.backToInbox": "Back in the inbox (undone or category cleared)",
   "settings.catLog.stillInbox": "Still in the inbox",
   "settings.catLog.nowIn": "Currently in \"{cat}\"",
@@ -611,18 +590,6 @@ const en = {
   "settings.catLog.delOk": "Deleted {n} record(s)",
   "settings.catLog.del": "Delete",
 
-  // ─── Learning log view ───
-  "settings.learnLog.desc": "Input size, output descriptions and model time of every learning call (last 50 rounds kept)",
-  "settings.learnLog.emptyCat": "No learning records for this category yet",
-  "settings.learnLog.empty": "No learning records yet — they'll appear here after description learning runs",
-  "settings.learnLog.row": "Learned {cats} categories · {samples} samples",
-  "settings.learnLog.crossCheck": "Cross-validation",
-  "settings.learnLog.check": "Cross-validated {n} items (test only, no changes): ",
-  "settings.learnLog.allMatch": "all match ✓",
-  "settings.learnLog.mismatch": "{n} would be categorized elsewhere ↓",
-  "settings.learnLog.mismatchRow": "\"{title}\" now \"{from}\" → judged \"{to}\" {pct}%",
-  "settings.learnLog.tagInput": "Input",
-  "settings.learnLog.tagRaw": "Raw output",
 
   // ─── Members view ───
   "settings.members.desc":

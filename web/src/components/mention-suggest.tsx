@@ -74,12 +74,6 @@ export function MentionSuggestBar({ editor }: { editor: Editor | null }) {
 					{c.kind === "agent" && c.team && (
 						<span className="text-muted-foreground">{t("ed.hint.mentionTeamAgent")}</span>
 					)}
-					{/* 内置 Collector 问答 Agent 副文案（2026-11-04
-					    collector_87ecdde3）：@collector 是查收集库/下指令的问答
-					    通道，不是派活——答案在右上角浮窗展示 */}
-					{c.kind === "agent" && c.collector && (
-						<span className="text-muted-foreground">{t("ed.hint.mentionCollector")}</span>
-					)}
 					{/* 内置 @mac 直派副文案（2026-11-04 collector_162a93ca）：定向
 					    Mac 本机、在 ~/.p/projects/ 根下自建新项目实现 */}
 					{c.kind === "agent" && c.mac && (

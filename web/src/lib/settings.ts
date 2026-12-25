@@ -101,7 +101,7 @@ const optimisticCbs = new Set<() => void>();
 const emitOptimistic = () => optimisticCbs.forEach((cb) => cb());
 
 // ── 偏好订阅行集（2026-12-05 collector_69cca5ac：全表 {settings:{}} → 白名单
-//    $in 精准订阅——settings 表里 auditLog/digest:*/deviceLog:*/learnLog 等
+//    $in 精准订阅——settings 表里 auditLog/digest:*/deviceLog:* 等
 //    日志报告巨行（全表实测 1.14MB）不再进常驻管道，noticeSeen 等水位小帧
 //    增量直达，见 setting-keys.ts 头注释）──
 /** $in 单块上限：服务端 DO SQLite 变量上限 100（where 参数 + 评估 id 批要
@@ -213,7 +213,7 @@ export function useSetting<T>(key: string, fallback: T): [T, (v: T | ((prev: T) 
   return useSettingFromRows(key, fallback, rows);
 }
 
-/** 毒瘤键（auditLog/learnLog/voiceLog 等大 value 日志行）的定点订阅入口
+/** 毒瘤键（auditLog/voiceLog 等大 value 日志行）的定点订阅入口
  *  （2026-12-05 collector_69cca5ac）：单行 $in 订阅——设置页诊断面板等
  *  消费点**挂载才订阅、卸载即退订**（桥接层同 key 引用计数），巨行只在
  *  用户真正打开面板时走一次管道，不再毒化常驻偏好订阅。语义与 useSetting

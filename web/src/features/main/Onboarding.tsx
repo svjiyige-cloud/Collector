@@ -170,7 +170,7 @@ function CardPreview() {
       <div className="absolute inset-x-5 bottom-0">
         <div className="ob-loop ob-rise rounded-t-2xl border-x border-t border-border bg-popover px-3 py-3 shadow-lg">
           <div className="flex flex-wrap gap-1.5">
-            {[t("cat.system.remind"), t("ob.demo.cat"), t("cat.system.link"), t("cat.system.question")].map((c, i) => (
+            {[t("cat.system.remind"), t("ob.demo.cat"), t("cat.system.link")].map((c, i) => (
               <span
                 key={c}
                 className={cn(

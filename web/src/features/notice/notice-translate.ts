@@ -1,7 +1,7 @@
 // ─── 通知正文外文块的机器翻译（2026-12-24 collector_7dbeeac2「英文我咋看？还是
 //     要翻译成中文啊！」）───
 // 识别与回填在 notice-lang.ts（纯函数）；本文件是它的数据层：按「读者语言 +
-// 段落原文」把外文块送 /api/ask 翻译通道（translatePrompt，与 @发送译文同一
+// 段落原文」把外文块送 /api/content 翻译通道（translatePrompt，与 @发送译文同一
 // 个翻译引擎 system），译文落本机缓存，渲染层按块回填。
 //
 // 触发时机 = **内容真的在屏上**：通知中心里详情默认收起，收起时不翻详情里的
@@ -105,7 +105,7 @@ export function trKeyOf(target: string, part: string | null | undefined): string
 
 const inflight = new Map<string, Promise<void>>();
 
-/** 串行队列：通知中心一屏多张卡同时要译文时逐段翻（不并发轰 /api/ask）。 */
+/** 串行队列：通知中心一屏多张卡同时要译文时逐段翻（不并发轰 /api/content）。 */
 let queueTail: Promise<unknown> = Promise.resolve();
 function enqueue(fn: () => Promise<void>): Promise<void> {
 	const run = queueTail.then(fn, fn);
@@ -137,11 +137,11 @@ async function translatePart(key: string, target: string, part: string): Promise
 		let same = 0;
 		let aligned = true;
 		if (chosen.length) {
-			const [{ askAI }, { translatePrompt, NO_TRANSLATE }] = await Promise.all([
-				import("@/lib/ask"),
+			const [{ generateContent }, { translatePrompt, NO_TRANSLATE }] = await Promise.all([
+				import("@/lib/content"),
 				import("@/features/items/share"),
 			]);
-			const { answer } = await askAI(translatePrompt(chosen.map((b) => b.text).join("\n\n"), target));
+			const { answer } = await generateContent(translatePrompt(chosen.map((b) => b.text).join("\n\n"), target));
 			const paras = splitParas(answer);
 			// 整批哨兵（内容全是目标语言里的专名 / 术语）：确定性结论，逐块都是「无需翻译」
 			if (paras.length === 1 && paras[0] === NO_TRANSLATE) {

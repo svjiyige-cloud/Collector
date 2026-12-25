@@ -55,8 +55,6 @@ const diag: Dict = {
     "quick 即时问询失败（主窗兜底）：{msg}（同源 GET HTTP {status}）",
   "diag.msg.askQuickFailHintNetwork":
     "quick 即时问询失败（主窗兜底）：{msg}（同源 GET 也不通 → 本机网络不可达）",
-  "diag.msg.catLearned": "已学习「{name}」（{n} 条样本 {ms}ms）",
-  "diag.msg.catLearnFail": "学习「{name}」失败：{msg}",
   "diag.msg.catCrossFail": "交叉验证失败：{msg}",
   "diag.msg.autoRunDispatched": "已派发 {id}（分类「{cat}」→ {cwd}，落点 {where}）",
   "diag.msg.autoRunDispatchedDevice":

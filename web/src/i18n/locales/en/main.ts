@@ -17,7 +17,6 @@ const en = {
   "topbar.quick.notices": "System notices",
   // Agent Q&A history entry (2026-11-21: chat messages left the inbox —
   // the float owns live signals, this owns the archive)
-  "topbar.quick.agentChat": "Agent Q&A",
   "topbar.quick.digest": "Digest",
   "topbar.quick.routerDaily": "Router daily",
   "topbar.quick.diag": "Logs",
@@ -391,7 +390,6 @@ const en = {
   "card.route.assign": "Assign & dispatch",
   "card.route.invalid": "Invalid project name (non-empty, no slashes or spaces)",
   "card.route.footHint": "Assigning tags the item and dispatches an agent session to that project; if dispatch fails the tag stays and that project's sessions still see it.",
-  "card.aiAnswer": "AI answered",
   // Today-exec badge (collector_fe774c39, search results todo group)
   "card.todayBadge": "Today",
   // Agent explore badge + report dialog (collector_9371ff4d)

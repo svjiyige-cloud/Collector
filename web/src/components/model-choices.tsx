@@ -1,12 +1,12 @@
-import { fmtModelMult, LEARN_MODEL_DEFAULT, type LEARN_MODELS } from "@/lib/learn-models";
+import { fmtModelMult, AI_MODEL_DEFAULT, type AI_MODELS } from "@/lib/ai-models";
 import { BrandLogo } from "./brand-logo";
 
 export function ModelChoices({ models, value, onChange }: {
-  models: typeof LEARN_MODELS;
+  models: typeof AI_MODELS;
   value: string;
   onChange: (id: string) => void;
 }) {
-  const selected = models.some(([id]) => id === value) ? value : LEARN_MODEL_DEFAULT;
+  const selected = models.some(([id]) => id === value) ? value : AI_MODEL_DEFAULT;
   return (
     <div className="model-choices">
       {models.map(([id, label, input, output]) => {

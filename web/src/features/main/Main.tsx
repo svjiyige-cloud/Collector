@@ -1,12 +1,11 @@
 // ─── 主界面（点卡片 = 编辑；hover checkbox 进多选）───
-// 结构：自治副作用在 use-cross-save / use-update-check / ask-banner；TopBar
+// 结构：自治副作用在 use-cross-save / use-update-check / inbox-banners；TopBar
 // / SelectToolbar / ResolvedSection / CardGrid。IME/焦点/FLIP 注释是多轮真机实锤契约。
 import { startTransition, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Archive, ArrowDown, ChevronDown, CircleArrowOutDownRight, FolderOpen, Inbox, ListTodo, Send } from "lucide-react";
 import { toast } from "sonner";
 import { isExtraMainWindow } from "@/features/main/agent-zone-off";
 import { isAndroidApp, isDesktop, type Item } from "@/lib/realtime";
-import { isMobileUX } from "@/lib/platform";
 import { Masonry } from "@/components/masonry";
 import { confirmDialog } from "@unified-service/ui/components/confirm-dialog";
 import { isOthersItem, openProjectDispatchMenu, recallShares, restoreShare } from "@/features/items/share";
@@ -48,12 +47,12 @@ import {
   useToggleReaction,
 } from "@/features/items/reactions";
 import { SentPreview } from "@/features/items/SentPreview";
-import { subtreeCount, withinCat, REMIND_CAT, QUESTION_CAT, LINK_CAT, EXPLORE_CAT, TODO_CAT, DECISION_CAT, SCHEDULE_CAT, isSystemCat, newItemCat } from "@/lib/cats";
+import { subtreeCount, withinCat, REMIND_CAT, LINK_CAT, EXPLORE_CAT, TODO_CAT, DECISION_CAT, SCHEDULE_CAT, isSystemCat, newItemCat } from "@/lib/cats";
 // 定时任务配对（collector_63987ff1）：scheduleOrigin 读出 + 原话块点击事件
 import { scheduleOriginOf } from "@/lib/schedule";
 import { OPEN_SCHEDULE_ORIGIN_EVENT } from "@/features/items/ScheduleTaskCard";
 import { useCatDescs } from "@/lib/category-records";
-import { CategoryViewBody, CategoryViewHint } from "./CategoryViewHint";
+import { CategoryViewHint } from "./CategoryViewHint";
 import { archiveCategory, removeCategory } from "@/components/category-edit-sheet";
 import { relayUrl } from "@/lib/relay";
 import { currentTeamProfile } from "@/lib/platform-teams";
@@ -104,15 +103,13 @@ import { NoticeBanner } from "@/components/notice";
 import { NoticePopup } from "./notice-popup";
 import { ImpBanner } from "@/components/imp-banner";
 import { ReadonlyBanner } from "./readonly-banner";
-import { AgentChatPop } from "./agent-chat-pop";
-import { AgentFloatWatcher } from "./agent-chat-float";
 import { NoticeFocusHost } from "./notice-focus";
 import { useNoticeWatchCreds } from "@/lib/notice-watch";
 import { useAutoCategory } from "./use-auto-category";
 import { useAutoRun } from "./use-auto-run";
 import { DigestHost, useDigestTrigger } from "@/features/digest/digest-dialog";
 import { RouterDailyHost } from "@/features/digest/router-daily-dialog";
-import { useAskFlow, scrollToItemFlash } from "./ask-banner";
+import { useInboxBanners, scrollToItemFlash } from "./inbox-banners";
 import { RemindDueHost } from "./remind-banner";
 // 「稍后到…」定时取消弹窗宿主（2026-11-26 collector_a14db82e）：卡片菜单是
 // 手写 DOM 回调，命令式开弹窗——宿主常驻 Main
@@ -577,7 +574,7 @@ export function Main() {
   //    特殊状态正交）：词表 settings 行 categories（useSetting 云端同步，空
   //    类别不消失）；触屏长按卡片弹出归类 sheet 即时写回 ──
   const [categories, setCategories] = useSetting<string[]>("categories", []);
-  // 分类描述 map（2026-10-06 jev 自学习）：分类页开头描述块的编辑源 + 改名/
+  // 分类描述 map（2026-10-06 分类维护）：分类页开头描述块的编辑源 + 改名/
   // 删除时 key 联动；常驻挂载顺带焐热 useSetting 镜像（classify 读镜像发 jev）
   const [catDesc, setCatDesc] = useCatDescs();
   // Jev 自动归类挂载（词表在此声明之后才能传——见 use-data-backfills）
@@ -725,11 +722,7 @@ export function Main() {
       ).length,
     [all, resolvedItems]
   );
-  /** 「疑问」「链接」系统分类计数（2026-10-24 collector_af9d1079 固定项）。 */
-  const questionCount = useMemo(
-    () => [...all, ...resolvedItems].filter((it) => it.category === QUESTION_CAT).length,
-    [all, resolvedItems]
-  );
+  /** 「链接」系统分类计数（2026-10-24 collector_af9d1079 固定项）。 */
   const linkCount = useMemo(
     () => [...all, ...resolvedItems].filter((it) => it.category === LINK_CAT).length,
     [all, resolvedItems]
@@ -934,7 +927,7 @@ export function Main() {
   //    新建保存路径停 1 分钟、其余 6s 自然消——2026-11-04 collector_3a9c764f）。
   //    同视图已在顶且无搜索/筛选 = 无上下文可丢，不浮（新条目落顶部本来就
   //    是眼前位置）。两条定位路径共用：新增条目 onCreated + 到期横幅跳转
-  //    （经 useAskFlow 注入）。──
+  //    （经 useInboxBanners 注入）。──
   // 提醒过期分组的跳转预展开（collector_455edd58，过期分流见下方）：latest-ref
   // 壳——jumpToItem 在前引用本 ref，过期集/展开函数由下方分流计算每渲染注入
   const remindExpiredJumpRef = useRef<{ has: (id: string) => boolean; open: () => void }>({
@@ -990,7 +983,7 @@ export function Main() {
     scrollToItemFlash(id, select ? { onFound: () => setSelection(new Set([id])) } : undefined);
   };
   // 横幅跳转快照（2026-10-30 collector_cb7340cd「看还有没有缺乏跳回的地方」）：
-  // 收件横幅 →「发给我的」、疑问横幅「查看全部」→ 疑问分类，与定位跳转同款
+  // 收件横幅 →「发给我的」，与定位跳转同款
   // 拽走浏览位置——跳前同样快照。降噪口径：当前位置就在收集箱顶部且无搜索/
   // 筛选 = 无上下文可丢，不浮（返回键/Esc 本就能回，跳回钮冗余）
   const jumpAway = (fn: () => void) => {
@@ -1035,28 +1028,11 @@ export function Main() {
   };
   // 归档/分类视图里不触发（先切回主页）——视图导航状态已上移至 useItems 前
   // （2026-10-14 归档订阅激活信号）；useViewNav 重复声明已删
-  const ask = useAskFlow(
-    all,
-    resolvedItems,
-    archived,
-    setEditing,
-    viewArchive,
-    viewCategory,
-    searching,
-    viewShared,
-    viewSent,
-    // 横幅跳转经 jumpAway 包装（见上）：ask flow 内 gotoView/gotoShared 只被
-    // 收件横幅（→发给我的）与疑问横幅「查看全部」（→疑问分类）消费——包
-    // 一层先快照再切，两条横幅跳转即接入「跳回原位」（2026-10-30 collector_cb7340cd）
-    (cat: string | null) => jumpAway(() => gotoView(cat)),
-    () => jumpAway(gotoShared)
-    // 到期横幅跳转实参已撤（2026-11-05 collector_deadf813）：点击改弹
-    // 「条目内容+顺延」弹窗（RemindDueHost），不再跳转定位选中
-  );
+  const inbox = useInboxBanners(all, viewArchive, viewCategory, searching, viewShared, viewSent, () => jumpAway(gotoShared));
 
   // ── 点开分流（2026-10-25 collector_572a5f7d）：别人的条目（发给我的，
   //    含搜索全局池/待办浮窗命中）一律进全屏只读预览；其余走 ask.openItem
-  //    （疑问进 Q&A、自己的进编辑弹窗）。卡片 onOpen / 待办浮窗
+  //    （自己的进编辑弹窗）。卡片 onOpen / 待办浮窗
   //    两入口统一走这里。2026-10-30 collector_1868b343：我发出去的条目
   //    （isSentItem）**点开进编辑**（与普通自己的条目同语义，任何视图命中
   //    都一样——发件侧是自己的内容、常要改完重发）；发件端预览（收件人/
@@ -1074,11 +1050,11 @@ export function Main() {
       setAgentPreviewId(it.id);
       return;
     }
-    ask.openItem(it);
+    setEditing({ mode: "edit", item: it });
   };
 
   // ── 待办浮窗点击条目（2026-10-19）：Rust open_todo_item 已唤回主窗，这里
-  //    收 todo-open-item 事件按 id 找条目走 openItem（疑问进 Q&A、其余进
+  //    收 todo-open-item 事件按 id 找条目走 openItem（其余进
   //    编辑弹窗——与点卡片同语义）。latest-ref 壳（同 liveCard 协议）：数据
   //    每帧变而监听只挂一次。 ──
   const floatOpenRef = useRef<(id: string) => void>(() => {});
@@ -1116,36 +1092,6 @@ export function Main() {
     };
     window.addEventListener(OPEN_SCHEDULE_ORIGIN_EVENT, h);
     return () => window.removeEventListener(OPEN_SCHEDULE_ORIGIN_EVENT, h);
-  }, []);
-
-  // ── Agent 回答浮窗点击「打开条目」（2026-11-04 collector_734fa2c5）：Rust
-  //    open_agent_item 已唤回主窗，这里收 agent-open-item（payload = 浮窗
-  //    快照 {id, item}）打开条目。⚠️ 问答条目被 agent 回写答案后随即 resolve，
-  //    不在主窗任何视图/条件订阅里——**直开编辑弹窗**（setEditing 拿对象，
-  //    弹窗内 agent-answer-block 渲染完整问答），优先用全集里的新鲜行、
-  //    找不到用浮窗快照兜底；不走红/预览分流与滚动定位（同样找不到目标）。
-  //    latest-ref 壳同 todo-open-item。 ──
-  const agentOpenRef = useRef<(id: string, item?: Item) => void>(() => {});
-  agentOpenRef.current = (id, item) => {
-    const it = [...all, ...resolvedItems, ...archived].find((x) => x.id === id) ?? item;
-    if (it) setEditing({ mode: "edit", item: it });
-  };
-  useEffect(() => {
-    if (!isDesktop) return;
-    let un: (() => void) | undefined;
-    (async () => {
-      try {
-        const { listen } = await import("@tauri-apps/api/event");
-        un = await listen<{ id?: string; item?: Item }>("agent-open-item", (e) => {
-          if (typeof e.payload?.id === "string" && e.payload.id)
-            agentOpenRef.current(e.payload.id, e.payload.item);
-        });
-      } catch {
-        // 非 tauri 环境静默（web 版无浮窗）
-      }
-    })();
-    return () => un?.();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // 分类视图过滤（2026-09-28 用户定案：归类 = 收纳；2026-10-06 子类体系）：
@@ -2542,22 +2488,6 @@ export function Main() {
       <ReadonlyBanner />
       {/* 应用内灵动岛（2026-10-29）：notice 到达顶部胶囊滑下，fixed 浮层 */}
       <NoticePopup />
-      {/* @collector 问答消费面（2026-11-04 collector_87ecdde3；同日
-          collector_734fa2c5 改浮窗、collector_f2116d56 移动端适配）：桌面 =
-          屏幕右上角独立置顶小窗（#/agent-float，todo-float 同款——主窗只挂
-          watcher 自动 spawn/抑制）；移动端（isMobileUX：Android/iOS app，
-          2026-10-22 设备形态定案口径）**完全不出现**——手机上右上角 fixed
-          浮层遮挡窄屏内容，答案回写条目本身可看（无浮层 = 功能上线前的
-          基线形态）；桌面 Web 浏览器 = 主窗内右上角 fixed 浮层。打开条目一律
-          **直开编辑弹窗**（弹窗内 agent-answer-block 本就渲染完整问答）——
-          问答条目被 agent resolve 后不在主窗任何视图/条件订阅里，openItem
-          的预览分流（setAgentPreviewId/setSharedPreviewId 按 id 全集重找）与
-          jumpToItem 的滚动定位都永远找不到目标＝点了没用 */}
-      {isDesktop ? (
-        <AgentFloatWatcher />
-      ) : isMobileUX ? null : (
-        <AgentChatPop onOpenItem={(it) => setEditing({ mode: "edit", item: it })} />
-      )}
       {/* AI 备注直达弹窗宿主（2026-10-29 collector_dc6ef891）：「待决策」
           通知点击 → 任何视图就地弹对应条目的 AI 备注弹窗（上下文零改动，
           关闭即回原状）；全集同 outbox 口径 */}
@@ -2586,13 +2516,12 @@ export function Main() {
         archivedCount={archived.length}
         unassignedCount={unassignedCount}
         remindCount={remindCount}
-        questionCount={questionCount}
         scheduleCount={scheduleCount}
         linkCount={linkCount}
         exploreCount={exploreCount}
         todoCatCount={todoCatCount}
         decisionCount={decisionCount}
-        noticeUnread={ask.noticeUnread}
+        noticeUnread={inbox.noticeUnread}
         noticeIndicator={<NoticeBanner items={all} />}
         unassignedTotal={unassignedTotal}
         inboxEntryVisible={inboxEntryVisible}
@@ -2835,8 +2764,8 @@ export function Main() {
             （2026-11-13 用户定案「横幅通知是全局性的，无论是在首页，还是在
             分类页，都要显示」——此前整块跟其余横幅一起被首页 gate 收走，
             分类页系统告警不可见）；排在其余首页横幅上方，排序不变 */}
-        {ask.noticeBanner}
-        {ask.banner}
+        {inbox.noticeBanner}
+        {inbox.banner}
 
         {/* 标签过滤（彩色色环；TagFilterBar 组件）——主路径经 TaskZones 的
             toolbar 插槽渲染在视图切换按钮组**下边**（2026-10-13 用户定序）；
@@ -3311,7 +3240,6 @@ export function Main() {
                 }
               />
             )}
-            <CategoryViewBody cat={viewCategory} />
             <div className={COL_FLEX}>
               {/* 任务看板（2026-10-10；2026-10-14 三列化）：条目带领取/
                   进行中打标时按列路线图渲染（进行中，列内按项目分组），
@@ -3522,7 +3450,6 @@ export function Main() {
       {diagOpen && (
         <DiagDialog pending={pendingSync} onClose={() => setDiagOpen(false)} />
       )}
-      {ask.panel}
       {/* 到期内容弹窗宿主（2026-11-05 collector_deadf813）：常驻——到期横幅
           点击与系统通知点击（collector:remind-focus）两入口共用「条目内容+
           顺延」弹窗，任何视图都能弹（横幅只挂首页）；items 与横幅同源 all */}
@@ -3532,7 +3459,7 @@ export function Main() {
       <DeferTimeHost />
       {/* 通知中心宿主（collector_7ed66fa2）：常驻——logo 菜单「已读通知」
           入口任何视图都能开（横幅只在首页） */}
-      {ask.noticeCenter}
+      {inbox.noticeCenter}
       {/* 日/周/月总结弹窗宿主（2026-10-28）：常驻——起床触发与回看入口共用 */}
       <DigestHost items={outboxItemsRef.current} />
       {/* 路由日报回看（2026-11-16 collector_153cb313）：顶栏快捷菜单打开 */}
@@ -3648,8 +3575,7 @@ export function Main() {
       )}
       {/* 待阅·查看为主的预览（2026-11-08 collector_ade724fd）：待阅卡点开直进
           （renderReviewCard 的 onOpen 覆写）；live 按 id 现查，标已完成/删备注
-          退出待阅随数据消失。编辑动作关预览再走 openItem 标准分流（疑问进
-          Q&A、其余进编辑弹窗——弹窗单显） */}
+          退出待阅随数据消失。编辑动作关预览再走 openItem 标准分流（其余进编辑弹窗——弹窗单显） */}
       {reviewPreviewItem && (
         <ReviewPreview
           key={reviewPreviewItem.id}
@@ -3682,7 +3608,6 @@ export function Main() {
           unassignedCount,
           archivedCount: archived.length,
           remindCount,
-          questionCount,
           linkCount,
           exploreCount,
           todoCatCount,
@@ -3747,7 +3672,6 @@ export function Main() {
         editing={editing}
         setEditing={setEditing}
         fabHidden={selection.size > 0 || categorizing !== null}
-        fabAbove={ask.askOpen}
         kickBlurRef={kickBlurRef}
         // 新建不定位，toast 带「查看」action（2026-11-08 collector_0a76a6c8
         // 「在非首页的地方新建条目，就不要定位到首页的那个条目了，toast
@@ -3760,7 +3684,7 @@ export function Main() {
         // ⚠️ 阅读场景开着时连 toast 都不出（2026-10-29 collector_2b47b496
         // 「这种场景记录完后……收起编辑 sheet 即可」）
         onCreated={(id, cat, sent) => {
-          if (fabViewerOpen() || ask.askOpen) return;
+          if (fabViewerOpen()) return;
           if (sent) return;
           toast.success(t("main.savedToast"), {
             action: {

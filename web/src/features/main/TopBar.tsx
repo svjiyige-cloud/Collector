@@ -9,7 +9,7 @@
 // 才显示（当前视图分类例外：打开菜单时沿途折叠区种子展开，✓ 不被吞）。
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useAuthState } from "@/lib/platform-auth";
-import { Activity, Archive, ArrowLeft, ArrowRight, Bell, Bot, BotOff, CalendarClock, Check, ChevronDown, CircleArrowOutDownRight, CloudOff, Compass, FolderKanban, FolderTree, HelpCircle, Inbox, LayoutGrid, Link, ListChecks, ListTodo, Megaphone, PanelLeft, Pencil, Plus, Route, Send, Sparkles, Upload, type LucideIcon } from "lucide-react";
+import { Activity, Archive, ArrowLeft, ArrowRight, Bell, Bot, BotOff, CalendarClock, Check, ChevronDown, CircleArrowOutDownRight, CloudOff, Compass, FolderKanban, FolderTree, Inbox, LayoutGrid, Link, ListChecks, ListTodo, Megaphone, PanelLeft, Pencil, Plus, Route, Send, Sparkles, Upload, type LucideIcon } from "lucide-react";
 import { db, isAndroidApp, isDesktop } from "@/lib/realtime";
 import { isMacMain } from "@/lib/platform";
 import { mainTitleBar } from "./main-title-bar";
@@ -38,7 +38,7 @@ import { useExitKeep } from "@/lib/enter-exit";
 import { modPrefix } from "@/lib/platform";
 import { SettingsEntry } from "@/features/settings/SettingsEntry";
 import { isTouch } from "@/features/items/actions";
-import { buildCatTree, catChain, isSystemCat, REMIND_CAT, QUESTION_CAT, LINK_CAT, EXPLORE_CAT, TODO_CAT, DECISION_CAT, SCHEDULE_CAT, type CatNode } from "@/lib/cats";
+import { buildCatTree, catChain, isSystemCat, REMIND_CAT, LINK_CAT, EXPLORE_CAT, TODO_CAT, DECISION_CAT, SCHEDULE_CAT, type CatNode } from "@/lib/cats";
 import { useT } from "@/i18n";
 import { useDiagUnread } from "@/lib/use-diag-unread";
 import {
@@ -47,7 +47,6 @@ import {
   AddAccountDialog,
 } from "@/features/main/account-switch";
 import { openNoticeCenter } from "@/components/notice";
-import { AgentChatHistoryHost, openAgentChatHistory } from "./agent-chat-history";
 import { openDigest } from "@/features/digest/digest-dialog";
 import { openRouterDaily } from "@/features/digest/router-daily-dialog";
 import { digestScope, type DigestKind } from "@/lib/digest";
@@ -103,7 +102,6 @@ export function TopBar({
   catPendingCounts,
   archivedCount,
   remindCount,
-  questionCount,
   scheduleCount,
   linkCount,
   exploreCount,
@@ -174,8 +172,7 @@ export function TopBar({
   archivedCount: number;
   /** 「提醒」系统分类计数（2026-10-14 固定项用，未归档全量口径）。 */
   remindCount: number;
-  /** 「疑问」「链接」系统分类计数（2026-10-24 collector_af9d1079 固定项）。 */
-  questionCount: number;
+  /** 「链接」系统分类计数（2026-10-24 collector_af9d1079 固定项）。 */
   scheduleCount: number;
   linkCount: number;
   /** 「探索」系统分类计数（2026-10-26 collector_9371ff4d 固定项）。 */
@@ -453,7 +450,6 @@ export function TopBar({
   //    词表、不可改名删除（树里已滤 isSystemCat，编辑入口天然不可达）。 ──
   const sysCats: { key: string; cat: string | null; Icon: LucideIcon; label: string; count: number }[] = [
     { key: REMIND_CAT, cat: REMIND_CAT, Icon: Bell, label: t("cat.system.remind"), count: remindCount },
-    { key: QUESTION_CAT, cat: QUESTION_CAT, Icon: HelpCircle, label: t("cat.system.question"), count: questionCount },
     { key: LINK_CAT, cat: LINK_CAT, Icon: Link, label: t("cat.system.link"), count: linkCount },
     { key: EXPLORE_CAT, cat: EXPLORE_CAT, Icon: Compass, label: t("cat.system.explore"), count: exploreCount },
     { key: TODO_CAT, cat: TODO_CAT, Icon: ListTodo, label: t("cat.system.todo"), count: todoCatCount },
@@ -1127,14 +1123,6 @@ export function TopBar({
                 </span>
               )}
             </DropdownMenuItem>
-            {/* Agent 问答（2026-11-21 collector_80475ce9「会话消息要专门显示，
-                不要放到收集箱当中」）：@collector 问答的常驻回看入口——问答
-                条目已退出收集箱，历史沉淀在面板（处理中/未读的活跃信号仍在
-                右上角浮窗，这里不带计数——菜单行是回看入口不是通知位） */}
-            <DropdownMenuItem onClick={() => openAgentChatHistory()}>
-              <Bot className="size-3.5 shrink-0 text-muted-foreground" />
-              <span className="min-w-0 truncate">{t("topbar.quick.agentChat")}</span>
-            </DropdownMenuItem>
             {/* 总结：日报/周报/月报任意一期直达（2026-10-28 collector_1a0aecf8
                 用户实锤「想生成昨天的日报怎么办？没有提供入口」——原单行入口
                 的 manualDigestScope 月 > 周 > 日取当前到期，昨日日报永远排不
@@ -1260,11 +1248,6 @@ export function TopBar({
       open={addAccountOpen}
       onOpenChange={setAddAccountOpen}
     />
-    {/* @collector 问答历史面板（2026-11-21 collector_80475ce9「会话消息要
-        专门显示，不要放到收集箱」）：问答条目已退出收集箱（isOffInboxItem），
-        沉淀回看常驻这里——快捷菜单「Agent 问答」行经 openAgentChatHistory
-        打开（通知中心同族通道形态；活跃信号仍在浮窗，这里是历史入口） */}
-    <AgentChatHistoryHost />
     </>
   );
 }

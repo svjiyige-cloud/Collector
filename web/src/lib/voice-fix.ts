@@ -8,7 +8,7 @@ import { db } from "@/lib/realtime";
 import { GW_URL } from "@/lib/relay";
 import { ticketEndpoint } from "@/lib/relay";
 import { parseInput } from "@/lib/quick-parse";
-import { isKnownModel, LEARN_MODEL_DEFAULT } from "@/lib/learn-models";
+import { isKnownModel, AI_MODEL_DEFAULT } from "@/lib/ai-models";
 import { gwToken } from "@/lib/platform-auth";
 
 export const VOICE_FIX_DEFAULT = true;
@@ -22,7 +22,7 @@ export function voiceFixEnabled(): boolean {
   }
 }
 
-/** 当前语音整理模型（useSetting 镜像，未配置/非法回落默认——与学习模型
+/** 当前语音整理模型（useSetting 镜像，未配置/非法回落默认——与AI 模型
  *  共用白名单；2026-10-07 用户需求「整理模型要允许切换」）。 */
 export function readVoiceFixModel(): string {
   try {
@@ -30,7 +30,7 @@ export function readVoiceFixModel(): string {
     const v = raw ? (JSON.parse(raw) as unknown) : null;
     if (typeof v === "string" && isKnownModel(v)) return v;
   } catch {}
-  return LEARN_MODEL_DEFAULT;
+  return AI_MODEL_DEFAULT;
 }
 
 /** 语音热词白名单（2026-10-13 用户需求「专有名词要留下来，不然语音输入

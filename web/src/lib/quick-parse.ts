@@ -6,7 +6,7 @@
 import { autoSpacing, autoSpacingEnabled } from "./auto-spacing";
 import { stripKeyTokens } from "./card-secret";
 import { REMIND_CAT, remindAutoCatEnabled, splitCatDisplay } from "./cats";
-import { applyAskSearchWord, applyExploreNowWord, competeCategory, resolveCatName, stripQmarkToken } from "./cat-triggers";
+import { applyExploreNowWord, competeCategory, resolveCatName } from "./cat-triggers";
 import { stripAutoWords } from "./cat-triggers";
 import { readLocalProjectNames } from "./local-projects";
 import { stripDeferCommand } from "./quick-defer";
@@ -186,11 +186,6 @@ function stripCatTokens(text: string, cats: Set<string> | null, skip?: Set<strin
   return out.join("\n");
 }
 
-/** `/疑问 联网` 的联网参数词域已搬至 ./cat-triggers（2026-10-29
- *  collector_90311304：参数词进触发词配置域、词表可调 + 随行数预算）——
- *  applyAskSearchWord / askSearchArgOf / canonicalAskWord 在那边；本文件
- *  经顶部 import 消费，语义不变（2026-10-27 collector_73102211 原版）。 */
-
 /** 新建落点合成（2026-10-19，全部新建保存路径共用）：手敲 `/分类` token
  *  > chip 落点（FAB/主窗/quick-sheet）> 收集箱。手动来源（token/chip）记
  *  catOrigin manual（分类来源留档 + Jev 手工语料）；自动归「提醒」不记
@@ -223,14 +218,9 @@ export function resolveNewCat(
  *  见函数头注释——2026-10-30 collector_f8c4ae07）。
  *  skip（2026-10-20）= 用户点击取消的名字集合——取消 token 退化为普通文本
  *  （不归、不建、不剥），与「不匹配」同形态。
- *  askSearch（2026-10-27 collector_73102211）：首个生效 token 命中「疑问」
- *  且后随联网参数词（`/疑问 联网`）→ true，参数词已从 title/body 剥除——
- *  保存方并入 metadata.askOpts（askOptsMeta(askSearch)，见 lib/ask）。
  *  exploreNow（2026-11-02 collector_269f99a5）：同机制，落点「探索」+ 后随
  *  立即参数词（`/探索 现在`）→ true——保存方写 metadata.explore=
  *  {status:"requested"} 即时派发（分类提示行开关与词双路，取或）。
- *  `？` 前缀（2026-10-29 collector_90311304）：行首/空白后问号 = 疑问标记，
- *  标记与随行联网词剥除、category 落「疑问」（与 `/分类` token 文档序竞争）；
  *  词表 cats 不传时标记仍剥但不落分类（纯内容整理路径，同 todo 口径）。 */
 export function parseInput(
   text: string,
@@ -241,13 +231,6 @@ export function parseInput(
    *  提示层与 quick 小窗的现状——token 留正文，推送走右键菜单）。 */
   projectNames?: string[]
 ) {
-  // 词表未传（undefined）＝纯内容整理路径（voice-fix 等）——token/问号不
-  // 落分类；**传了但为空（[]）＝词表冷启动**（overlay 独立存储、镜像未
-  // 焐热）——系统触发词（？标记/？疑问短语/别名 token）**照常生效**，它们
-  // 本就不依赖词表（resolveCatName 别名优先），只有词表模糊匹配自然不命中。
-  // 此前 `cats.length` 门把 [] 当 null：装饰/提示层（空 Set 照常上色）与
-  // 保存层漂移——高亮提示「将归入疑问」、保存却不归类（2026-10-30
-  // collector_f8c4ae07「要在全端所有输入口应用」修齐三层）。
   const catSet = cats != null ? new Set(cats) : null;
   const skipSet = skip ? new Set(skip) : undefined;
   // `/loop <interval> <prompt>` 循环指令（2026-11-14 collector_8ed05682）：
@@ -274,19 +257,9 @@ export function parseInput(
   // 行剔除之前：`>`+时间形态是延后域，roster 精确匹配天然不命中（互不扰）。
   const pp = projectNames ? stripProjectPush(text, projectNames, skipSet) : { text, projectPush: null as string | null };
   text = pp.text;
-  // `？` 前缀疑问标记先剥（2026-10-29 collector_90311304：标记/随行联网词
-  // 是语法不是内容；at = 原文偏移，与 `/分类` token 按文档序竞争——在前者胜）
-  // `~HH:MM` 定时任务 token 剔除（2026-11-21：token 是指令不是内容——剥在
-  // 一切提取之前；检测门（保存面 gate）用原始输入，剥除后的 body 干净）。
-  // 只剥 token 本身，同行任务文字原样保留（旧 `>` 是整行剔除）。
-  text = stripDelayTokens(text);
-  const qm = stripQmarkToken(text, skipSet);
-  // `/疑问 联网` 参数词先剥（词不进标题/标签/正文/token 提取）
-  const asw = applyAskSearchWord(qm.text, catSet, skipSet);
-  text = asw.text;
   // `/探索 现在` 立即探索参数词同机制剥除（2026-11-02 collector_269f99a5：
   // 落点=探索 + 后随参数词 → exploreNow:true，保存方写 explore.status=
-  // requested 即时派发；与联网参数词各自只挂首个生效 token，互不冲突）
+  // requested 即时派发）
   const enw = applyExploreNowWord(text, catSet, skipSet);
   text = enw.text;
   // 自动归类词剥除（2026-11-04 collector_3d4d59f8「探一下」自动归探索）：
@@ -299,9 +272,8 @@ export function parseInput(
   text = tw.text;
   const tags = extractTags(text);
   const first = catSet ? collectCats(text, catSet, skipSet)[0] : undefined;
-  // 分类落点：？标记/自动归类词/首个生效 token 按文档序竞争（competeCategory 单点）
+  // 分类落点：自动归类词/首个生效 token 按文档序竞争（competeCategory 单点）
   const category = competeCategory(
-    qm.question && catSet ? qm.at : -1,
     baw?.at ?? -1,
     baw?.cat ?? null,
     first
@@ -340,9 +312,9 @@ export function parseInput(
   // 单点，接入即全覆盖；tags 从原文提取（格式化不影响标签解析）。幂等：
   // 重复保存不重复加空格
   if (autoSpacingEnabled()) {
-    return { title: autoSpacing(title), body: autoSpacing(body).trimEnd(), tags, category, newCats, askSearch: asw.askSearch || qm.askSearch, exploreNow: enw.exploreNow, todo: tw.todo, today: tw.today, loop: lp.loop, projectPush: pp.projectPush, defer };
+    return { title: autoSpacing(title), body: autoSpacing(body).trimEnd(), tags, category, newCats, exploreNow: enw.exploreNow, todo: tw.todo, today: tw.today, loop: lp.loop, projectPush: pp.projectPush, defer };
   }
-  return { title, body: body.trimEnd(), tags, category, newCats, askSearch: asw.askSearch || qm.askSearch, exploreNow: enw.exploreNow, todo: tw.todo, today: tw.today, loop: lp.loop, projectPush: pp.projectPush, defer };
+  return { title, body: body.trimEnd(), tags, category, newCats, exploreNow: enw.exploreNow, todo: tw.todo, today: tw.today, loop: lp.loop, projectPush: pp.projectPush, defer };
 }
 
 /** 纯标签行：整行只由 tag token 组成（`#tag` / `#tag1 #tag2`）。分类标记

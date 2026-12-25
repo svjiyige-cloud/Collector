@@ -7,7 +7,7 @@ import { useT } from "@/i18n";
 import { CategoryPopover } from "@/components/category-popover";
 import { CategoryEditSheet } from "@/components/category-edit-sheet";
 import { type Item } from "@/lib/realtime";
-import type { CatDesc } from "@/lib/cat-learn";
+import type { CatDesc } from "@/lib/category-descriptions";
 import { remapLiftUp, remapRename, systemCatLabel, withinCat } from "@/lib/cats";
 import { isTouch } from "@/features/items/actions";
 

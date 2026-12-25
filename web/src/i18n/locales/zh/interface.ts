@@ -16,8 +16,6 @@ export default {
   "ui.preview": "图片预览",
   "ui.panelError": "面板出错了：{msg}",
   "ui.reload": "重载面板",
-  "ui.answers": "{n} 条疑问已获 AI 解答",
-  "ui.openAnswers": "点击查看",
   "ui.mac": "Mac 本机",
   "ui.cloud": "云端",
   "ui.general": "通用",

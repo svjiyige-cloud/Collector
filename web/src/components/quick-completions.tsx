@@ -125,10 +125,9 @@ function CaretList({ editor, ref, at, matches, mention }: Props & {
     <div id={id} ref={menuRef} role="listbox" className="quick-completions" aria-label={mention ? t("run.mention") : "》"}
       onPointerDown={e => e.preventDefault()} onMouseDown={e => e.stopPropagation()}>
       {matches.map(({ mention: c, token }, i) => {
-        const label = !c ? token : c.name && !c.create && !c.collector ? c.name : "@" + token;
+        const label = !c ? token : c.name && !c.create ? c.name : "@" + token;
         const detail = !c ? (matches.length === 1 ? t("ed.hint.tabComplete") : "")
           : c.kind === "team" ? t("ed.hint.mentionTeamName")
-          : c.collector ? t("ed.hint.mentionCollector")
           : c.team ? t("ed.hint.mentionTeamAgent")
           : c.mac ? t("ed.hint.mentionMac")
           : c.proj ? t(c.create ? "ed.hint.mentionProjectNew" : "ed.hint.mentionProject")

@@ -69,12 +69,6 @@ const en = {
   "actions.categorized": "Moved to \"{cat}\"",
 
   // ── Back to Inbox · AI Q&A confirm ──
-  "actions.clearAskTitleMany": "{n} items moving back to Inbox have AI Q&A history — delete it?",
-  "actions.clearAskTitleOne": "Delete this item's AI Q&A history when moving it to Inbox?",
-  "actions.clearAskDesc":
-    "Deleting removes the history permanently. Keep it and it stays on the item — recategorize as \"{questionCat}\" to view it again.",
-  "actions.clearAskConfirm": "Delete",
-  "actions.clearAskKeep": "Keep",
 
   // ── Path / link opening ──
   "actions.openPathFail": "Failed to open path: {err}",
@@ -130,7 +124,6 @@ const en = {
   "cat.archive": "Archive",
   "cat.todo": "To-dos",
   "cat.system.remind": "Reminders",
-  "cat.system.question": "Questions",
   "cat.system.link": "Links",
   "cat.system.explore": "Explore",
   "cat.system.todo": "To-dos",

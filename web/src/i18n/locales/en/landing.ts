@@ -48,8 +48,8 @@ const en = {
   "landing.f.team.d": "Share items with members, @-send to teammates, one shared collection",
   "landing.f.agent.t": "Agent collaboration",
   "landing.f.agent.d": "@-mention to dispatch an item to an agent — results written back",
-  "landing.f.ai.t": "AI answers",
-  "landing.f.ai.d": "Questions go to AI instantly (web search included); exploration items go to an Agent that digs in and writes findings back",
+  "landing.f.ai.t": "Agent research",
+  "landing.f.ai.d": "Send a topic to an Agent for research and read the findings on the original item.",
 } satisfies Record<keyof typeof zh, string> as Dict;
 
 export default en;

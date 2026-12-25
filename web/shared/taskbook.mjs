@@ -52,6 +52,7 @@ export function dispatchTitle(item, decision = {}) {
   return "新任务";
 }
 
+// Only the first line identifies a route in the session list. Transport uses structured fields.
 
 export function buildManualTaskText({id,title,body},project) {
   const item = { id, title, body };

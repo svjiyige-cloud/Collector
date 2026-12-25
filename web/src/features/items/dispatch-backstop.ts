@@ -159,6 +159,7 @@ async function adoptStuck(id: string, d: Deps): Promise<"dispatched" | "rolled-b
 			const r = await d.dispatch({
 				execution,
 				cwd: directCwdFor({ alias: a.alias, mac: a.mac === true, newProject: a.newProject === true }),
+				assignment: { ids: [fresh.id], project: a.mac ? "mac" : a.alias, create: !!(a.mac || a.newProject) },
 				text: directBriefFor(fresh, { alias: a.alias, mac: a.mac === true, newProject: a.newProject === true }) + BACKSTOP_NOTE,
 				device: "mac",
 			});

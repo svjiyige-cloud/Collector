@@ -135,7 +135,7 @@ function ThreadCardImpl({
 				role="button"
 				tabIndex={0}
 				// 行级锚：到期横幅/通知「定位条目」按 [data-item-id] 找节点
-				//（ask-banner 的 scrollToId）——回复条目在会话卡里也要能被
+				//（inbox-banners 的 scrollToId）——回复条目在会话卡里也要能被
 				// 单独定位（卡片根只锚最早一条）
 				data-item-id={it.id}
 				onClick={() => onOpen(it)}

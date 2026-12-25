@@ -31,7 +31,7 @@ export interface OverlayDispatchJob {
 	/** 第二段 op：已派发标记（独立成 op——见文件头②）。 */
 	reserved: { shareToUid: string; claimed: true; metadata: Record<string, unknown> };
 	/** 派发请求（gw /api/agent-dispatch 的 args，前端已组装好任务书正文）。 */
-	args: { cwd: string; text: string; device: "mac"; execution: AgentExecution };
+	args: { assignment: { ids: string[]; project: string; create: boolean }; cwd: string; text: string; device: "mac"; execution: AgentExecution };
 	/** 终态模板：原生把回执的 key / where（排队受理另带 queued / waitSec）合并进去。 */
 	final: { router: Record<string, unknown>; agentDispatch: Record<string, unknown> };
 	/** 回滚写入（派发失败：条目回收集箱等待重试）。 */

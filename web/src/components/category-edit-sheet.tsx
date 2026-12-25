@@ -2,9 +2,7 @@
  * 分类编辑面板（2026-09-28 用户定案；2026-10-06 子类体系 + 从 category-sheet
  * 拆出独立文件）。改名保留父路径（只改末段）；解散 = 直接条目回收集箱 +
  * 子类提级；删除 = 整个子树条目一起删。词表与条目的路径改写统一走
- * lib/cats.ts 纯函数。2026-10-06 分类描述块（jev 自学习）：描述供 AI 归类
- * 理解分类意图——手工样本喂 glm-5.3-flash 学习生成，手动编辑后不再被自动
- * 覆盖；改名/删除时描述 map 的 key 同步改写。2026-10-28 危险区重设计
+ * lib/cats.ts 纯函数。改名和删除时同步维护分类描述。2026-10-28 危险区重设计
  * （collector_198f4eb4「按钮和提示还是有点难看」）：长括号文案按钮改
  * 动作行卡片——动作名与后果说明分离（settings-home 设置组卡片同款语言）。
  */
@@ -41,7 +39,7 @@ import {
   renameCatPaths,
   renameDescMap,
 } from "@/lib/cats";
-import type { CatDesc } from "@/lib/cat-learn";
+import type { CatDesc } from "@/lib/category-descriptions";
 import { db } from "@/lib/realtime";
 import type { Item } from "@/lib/realtime";
 import { tombstones } from "@/lib/snapshot";
@@ -206,7 +204,7 @@ export function CategoryEditSheet({
   /** 词表更新（函数式，离线乐观——见 CategoryPopover 同名注释）。 */
   onCategoriesChange: (updater: (prev: string[]) => string[]) => void;
   /** 分类描述 map 更新（改名/删除时 key 同步改写——值在分类页描述块编辑，
-   *  2026-10-06 jev 自学习）。 */
+   *  2026-10-06 分类描述）。 */
   onDescChange: (updater: (prev: Record<string, CatDesc>) => Record<string, CatDesc>) => void;
   onClose: () => void;
 }) {

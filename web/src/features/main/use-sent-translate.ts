@@ -3,7 +3,7 @@
 // 预译只在发送那一刻 fire-and-forget 跑一次，存量条目/当时成员表未就绪/翻译
 // 失败就永远没有译文（收件人读不到、发件卡不亮译文标）。补跑逻辑在
 // items/sent-translate.ts（纯逻辑）；这里挂 Main，按会话把**我发出去的**条目
-// 缺什么补什么——串行逐条（不并发轰 /api/ask，同收件侧 share-translate 的
+// 缺什么补什么——串行逐条（不并发轰 /api/content，同收件侧 share-translate 的
 // 队列口径），补完一条条落库、live 推送自然长出译文标/核对区。
 //
 // 记账两层：settled = 判断过的（done/skip，本会话不再碰）；cooldown = 成员表

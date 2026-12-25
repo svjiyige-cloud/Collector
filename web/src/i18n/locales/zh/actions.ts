@@ -73,12 +73,6 @@ const actions: Dict = {
   "actions.categorized": "已归入「{cat}」",
 
   // ── 移回收集箱 · AI 问答记录确认 ──
-  "actions.clearAskTitleMany": "移回收集箱的 {n} 条里有 AI 问答记录，清除吗？",
-  "actions.clearAskTitleOne": "移回收集箱时清除 AI 问答记录？",
-  "actions.clearAskDesc":
-    "清除将彻底删除问答记录（不可恢复）；保留则记录仍在条目上，重新归入「{questionCat}」可继续查看。",
-  "actions.clearAskConfirm": "清除",
-  "actions.clearAskKeep": "保留",
 
   // ── 路径/链接打开 ──
   "actions.openPathFail": "打开路径失败：{err}",
@@ -134,7 +128,6 @@ const actions: Dict = {
   "cat.archive": "归档",
   "cat.todo": "待办",
   "cat.system.remind": "提醒",
-  "cat.system.question": "疑问",
   "cat.system.link": "链接",
   "cat.system.explore": "探索",
   "cat.system.todo": "待办",

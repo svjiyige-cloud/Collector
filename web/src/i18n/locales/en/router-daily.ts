@@ -33,7 +33,7 @@ const routerDaily = {
   "routerDaily.unrouted": "Unassigned items",
   "routerDaily.unrouted.empty": "No unassigned items this day",
   "routerDaily.badge.unrouted": "Inbox",
-  "routerDaily.aux": "Questions {q} · Todos {t} · Explore {e} · Dispatch failed {f}",
+  "routerDaily.aux": "Todos {t} · Explore {e} · Dispatch failed {f}",
   "routerDaily.generatedAt": "Generated {time}",
 } satisfies Record<keyof typeof zh, string>;
 

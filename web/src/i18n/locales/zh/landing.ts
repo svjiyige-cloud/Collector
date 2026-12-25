@@ -51,8 +51,8 @@ const landing: Dict = {
   "landing.f.team.d": "成员共享、@发送给团队成员，收集箱一起用",
   "landing.f.agent.t": "Agent 协作",
   "landing.f.agent.d": "@提及直接把条目派给 Agent，处理完自动回写",
-  "landing.f.ai.t": "AI 问答",
-  "landing.f.ai.d": "疑问交给 AI 即问即答（支持联网），探索类交给 Agent 深挖并把成果写回条目",
+  "landing.f.ai.t": "Agent 探索",
+  "landing.f.ai.d": "把需要深入研究的条目交给 Agent，直接在原条目查看成果。",
 };
 
 export default landing;

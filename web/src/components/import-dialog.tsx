@@ -24,8 +24,6 @@ import { Input } from "@unified-service/ui/components/input";
 import { Label } from "@unified-service/ui/components/label";
 import { Textarea } from "@unified-service/ui/components/textarea";
 import { parseInput, resolveNewCat } from "@/lib/quick-parse";
-import { canonicalAskWord } from "@/lib/cat-triggers";
-import { ASK_CATEGORY, askOptsMeta } from "@/lib/ask";
 import { NO_IME_SUGGEST } from "@/lib/input-attrs";
 import { resolveDueMeta } from "@/lib/when-parse";
 import { deferKeys } from "@/lib/defer";
@@ -57,7 +55,6 @@ function segToMarkdown(e: {
   body: string;
   tags: string[];
   category?: string | null;
-  askSearch?: boolean;
 }): string {
   const parts: string[] = [];
   if (e.title) parts.push(`# ${e.title}`);
@@ -66,7 +63,7 @@ function segToMarkdown(e: {
   // 段内分类 token 末行回填（2026-10-19）：body 里的 token 已剥除，编辑
   // 回写不带它的话该段重解析后分类丢失（往返不变形）。统一用 `+` 形态——
   // 它是超集语法（词表已有的也认），新分类段不因词表尚未收录而丢
-  if (e.category) parts.push(`+${e.category}${e.askSearch ? ` ${canonicalAskWord()}` : ""}`);
+  if (e.category) parts.push("+" + e.category);
   return parts.join("\n\n");
 }
 
@@ -150,9 +147,6 @@ export function ImportDialog({ open, onClose }: { open: boolean; onClose: () => 
         const due = resolveDueMeta(r.body);
         // 落点（resolveNewCat）：段内 `/分类` token > 收集箱 >（remindAutoCat
         // 开关开时）带日期自动归「提醒」——2026-11-14 起开关默认关；手动
-        // token 记 catOrigin manual（计入手工语料）；`/疑问 联网` 参数词
-        //（2026-10-27 collector_73102211）——导入无提示行开关，token 意图
-        // 直接落库（段级 parseInput 已剥词并带回 askSearch）
         const cat = resolveNewCat(r.category, null, due?.dueAt);
         return db.tx.items[r.id].update({
           title: r.title,
@@ -162,7 +156,6 @@ export function ImportDialog({ open, onClose }: { open: boolean; onClose: () => 
           metadata: {
             ...(due ?? {}),
             ...cat.meta,
-            ...(cat.category === ASK_CATEGORY ? askOptsMeta(r.askSearch) : {}),
             ...(r.todo ? { todo: true } : {}),
             // `/稍后`（2026-11-26 collector_9d2d63dc 补齐导入路径）
             ...(r.defer ? deferKeys(null) : {}),

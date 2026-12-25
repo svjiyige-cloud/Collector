@@ -2,7 +2,7 @@
 // 长时间不处理新的条目，要在应用内看到指示」）───
 // router 进程死亡/停摆时它自己发不出告警（addRouterAlert 只覆盖「活着但
 // 连续异常」，那条路走通知横幅）——唯一可见信号是 settings 行 routerStatus
-// 心跳停更。本横幅挂收集箱顶部（ask-banner 的 banner 片段，通知横幅后），
+// 心跳停更。本横幅挂收集箱顶部（inbox-banners 的 banner 片段，通知横幅后），
 // 从心跳年龄推断停摆（lib/router-status 的 routerStalled 单点，与设置面板
 // 「疑似停摆」同口径）；恢复即自动退场（live 心跳一跳 age 变新鲜）。纯
 // 指示条无跳转动作；hover title 显示最近巡检错误（st.error）。
@@ -78,7 +78,7 @@ export function RouterStallBanner() {
 // 同一行；关 = 路由器休眠，条目留在收集箱等人工处置）。开关的「关」向在
 // 顶栏快捷菜单（TopBar 快捷入口位开关行）；本横幅承担「开」向 + 状态可见
 // 性——关闭期间首页常驻 amber 提示，点击一键恢复（这是最需要快捷的方向：
-// 关着忘记开 = 条目堆积无人分拣）。挂 ask-banner 的 noticeBanner 系统健康
+// 关着忘记开 = 条目堆积无人分拣）。挂 inbox-banners 的 noticeBanner 系统健康
 // 区（全局显示不受视图 gate，2026-11-13「横幅通知是全局性的」同口径），
 // 排停滞横幅后。仅 admin：行是 owner 裸行，成员读不到（useSetting 回落
 // 默认开）也写不了——成员端整条不渲染。离线态给断连前旧帧（指示行而非

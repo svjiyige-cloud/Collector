@@ -29,7 +29,6 @@ import { pushableProjectNames, pushableProjects, type Project } from "@/features
 import { REMIND_CAT, EXPLORE_CAT , SCHEDULE_CAT } from "@/lib/cats";
 import { dispatchAgent, TEAM, isAgentShare } from "@/features/items/share";
 import { resolveMentions, mentionSent } from "@/features/items/mention-targets";
-import { ASK_CATEGORY, askOptsMeta } from "@/lib/ask";
 import { exploreNowMeta } from "@/lib/explore";
 import { resolveDueMeta } from "@/lib/when-parse";
 import { deferKeys } from "@/lib/defer";
@@ -70,7 +69,6 @@ export function QuickEntry({
   editing,
   setEditing,
   fabHidden,
-  fabAbove,
   kickBlurRef,
   onCreated,
 }: {
@@ -81,7 +79,6 @@ export function QuickEntry({
   /** Q&A 面板开着时 FAB 浮到弹窗之上（z-60 > Dialog 50——2026-10-20 用户
    *  需求「阅读 AI 解答时随时记录新东西」）；sheet 自己打开时不提（否则
    *  FAB 浮在快录面板上，挡内容又误触——原有蒙层盖住语义保持）。 */
-  fabAbove?: boolean;
   /** 工具条删除/解决链摘焦点用（手势链内 blur 防 IME）——Main 侧持有 ref。 */
   kickBlurRef: React.RefObject<() => void>;
   /** 新建保存回调（2026-10-13「新增条目后始终定位到它」）——透传
@@ -182,8 +179,8 @@ export function QuickEntry({
   //    用户实锤「按下 fab 就不应该把预览弹窗给关掉，我还要继续看」——
   //    fab-viewer 默认 keep）。
   //    两个弹窗态都禁长按语音（弹窗语境不该起语音面板）。
-  const askFloat = (fabAbove || viewerFloat) && !editing;
-  const noteAbove = viewerOpen && !askFloat && !editing;
+  const sideFloat = viewerFloat && !editing;
+  const noteAbove = viewerOpen && !sideFloat && !editing;
   // 快录 sheet 开/退场窗内 FAB 隐身（2026-11-22 collector_f108f2b6「把编辑
   // sheet 往下拉，fab 按钮会往上跑」）：编辑态 FAB 本就压在面板底下；旧实现
   // 只在 editing 非空时压到右下，一关闭 editing 归 null 立刻按 viewerFloat
@@ -204,13 +201,13 @@ export function QuickEntry({
   // 安全区上报（fab-viewer 的碰撞判定基准，collector_b60fcf91）：只在非
   // float 形态下量——float 后 rect 已移位，拿它当基准会自激震荡；FAB 不
   // 渲染（桌面 sm: / 多选态 fabHidden）时报 null 关闭判定。
-  const askFloatRef = useRef(askFloat);
-  askFloatRef.current = askFloat;
+  const sideFloatRef = useRef(sideFloat);
+  sideFloatRef.current = sideFloat;
   const reportFabRef = useRef<() => void>(() => {});
   useEffect(() => {
     const report = () => {
       const el = fabRef.current;
-      if (!el || askFloatRef.current) return;
+      if (!el || sideFloatRef.current) return;
       const r = el.getBoundingClientRect();
       reportFabSafeBottom(r.width > 0 ? Math.max(0, Math.round(window.innerHeight - r.bottom - 24)) : null);
     };
@@ -221,7 +218,7 @@ export function QuickEntry({
   }, []);
   useEffect(() => {
     reportFabRef.current();
-  }, [fabHidden, askFloat]);
+  }, [fabHidden, sideFloat]);
 
   // ── FAB 双入口（2026-10-07 用户终案「无论 tap 还是长按，FAB 记录恒落
   //    收集箱——要切分类去 sheet 的 chip 上手动调」，推翻 10-06 的分类
@@ -304,7 +301,7 @@ export function QuickEntry({
     // 不归「提醒」，与 QuickWhen 装饰短路同口径）
     const sent = mentionSent(mention);
     // `/分类` 快录语法同口径（语音场景罕见但语义一致）；词表空则 token 普通文本
-    const { title, body, tags, category: inlineCat, newCats, askSearch: askTok, exploreNow: exploreTok, loop, projectPush, defer } = parseInput(
+    const { title, body, tags, category: inlineCat, newCats, exploreNow: exploreTok, loop, projectPush, defer } = parseInput(
       mdOut,
       categories,
       undefined,
@@ -337,9 +334,6 @@ export function QuickEntry({
     const cat = resolveNewCat(loop ? SCHEDULE_CAT : inlineCat, null, loop ? null : dueMeta?.dueAt);
     // `+新分类` 声明：词表追加（函数式合并最新值，幂等并集）
     if (newCats.length) setCategories((prev) => [...new Set([...prev, ...newCats])]);
-    // 归入疑问 = 联网选择留档（2026-10-27 collector_73102211：语音无提示行
-    // 开关，`/疑问 联网` 参数词是唯一显式通道，token 意图直接落库）
-    const askMeta = cat.category === ASK_CATEGORY ? askOptsMeta(askTok) : {};
     // 立即探索同口径（2026-11-02 collector_269f99a5）：语音口述 `/探索 现在`
     // = 保存即触发派发
     const expMeta = cat.category === EXPLORE_CAT && exploreTok ? exploreNowMeta() : {};
@@ -367,7 +361,6 @@ export function QuickEntry({
       // 不被路由器自动分拣（只认 token 本身，定时取消在卡片徽标/菜单里设）
       ...(defer && !men.shareToUid && !projRow ? deferKeys(null) : {}),
       ...cat.meta,
-      ...askMeta,
       ...expMeta,
       // 发送时刻留档（2026-10-28 collector_1b50cca5）：「已发送」视图时间轴
       ...(men.shareToUid && { sharedAt: Date.now() }),
@@ -504,7 +497,7 @@ export function QuickEntry({
     clearPress();
     // 弹窗态（ask 右缘中点 / AI 备注提层）：不武装长按语音——弹窗语境
     // 不该起语音面板，tap 照常走 touchend 判定开快录
-    if (askFloat || noteAbove) return;
+    if (sideFloat || noteAbove) return;
     pressTimer.current = window.setTimeout(() => {
       if (!fabRef.current || document.hidden) return;
       longFired.current = true;
@@ -558,7 +551,7 @@ export function QuickEntry({
     try {
       navigator.vibrate?.(10);
     } catch {}
-    logDiag("fab-diag", `${src}: tap -> openNew（askFloat=${askFloat ? 1 : 0}）`);
+    logDiag("fab-diag", `${src}: tap -> openNew（sideFloat=${sideFloat ? 1 : 0}）`);
     openNew(null);
   };
   /** 鼠标 click 路径（触屏 tap 已在 touchend 处理并吞掉补发 click——这里
@@ -579,14 +572,14 @@ export function QuickEntry({
           tap 恒收集箱开 sheet——**触屏 tap 在 touchend 直接判定执行**（不再
           等浏览器补发 click，见 movedRef 注释的三场景）；长按 500ms 开启免提语音面板。
           ask 面板开着 = 右缘中点固定位、AI 备注开着 = 原右下
-          提层（见 askFloat/noteAbove 注释）。 */}
+          提层（见 sideFloat/noteAbove 注释）。 */}
       {!fabHidden && (
         <button
           ref={fabRef}
           type="button"
-          aria-label={askFloat ? t("fab.new.beside") : t("fab.new.voice")}
+          aria-label={sideFloat ? t("fab.new.beside") : t("fab.new.voice")}
           aria-hidden={fabHold || undefined}
-          title={askFloat ? t("fab.new") : t("fab.new.title")}
+          title={sideFloat ? t("fab.new") : t("fab.new.title")}
           data-fab // swallow 豁免标记（弹窗关闭吞 click 的拦截器放行 FAB，2026-10-24 collector_2500eb9b）
           onClick={fabClick}
           onTouchStart={fabLongPress}
@@ -601,7 +594,7 @@ export function QuickEntry({
             // 「隐入屏幕右缘」：right-0 贴物理边 + translate-x 40% 沉入、露
             // 出左侧大半可点），提层 z-60 在弹窗之上，轻点开快录且 sheet 叠
             // 弹窗上（quick-sheet 恒 z-70）不关弹窗
-            askFloat && "z-[60] top-[calc(50svh-3.5rem)] bottom-auto right-0 translate-x-[40%]",
+            sideFloat && "z-[60] top-[calc(50svh-3.5rem)] bottom-auto right-0 translate-x-[40%]",
             // 查看类弹窗开着（同日用户明示「AI 备注的 fab 维持原来的右下
             // 不变」）：仅提层可见，原位原形态；点击 sheet 叠上、弹窗不关
             // （2026-10-29 collector_2b47b496）
@@ -622,7 +615,7 @@ export function QuickEntry({
       <input ref={kickInput} aria-hidden tabIndex={-1} autoComplete="off"
         className="pointer-events-none fixed left-0 top-0 size-0 opacity-0" />
 
-      {!fabHidden && !askFloat && !noteAbove && isMobileUX && navigator.mediaDevices && (
+      {!fabHidden && !sideFloat && !noteAbove && isMobileUX && navigator.mediaDevices && (
         <button type="button" aria-label={t("vo.title")} data-voice-record
           aria-hidden={fabHold || undefined}
           className={cn("fixed right-20 bottom-[calc(1.875rem+env(safe-area-inset-bottom))] z-40 flex size-11 items-center justify-center rounded-full bg-popover text-foreground shadow-md transition-[transform,opacity] active:scale-95 motion-reduce:transition-none sm:hidden",

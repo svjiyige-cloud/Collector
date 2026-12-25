@@ -191,7 +191,7 @@ function reusableCacheEntry(
 	return null;
 }
 
-/** 串行队列：团队群发一批进来时逐条翻（不并发轰 /api/ask）。 */
+/** 串行队列：团队群发一批进来时逐条翻（不并发轰 /api/content）。 */
 let queueTail: Promise<unknown> = Promise.resolve();
 function enqueue<T>(fn: () => Promise<T>): Promise<T> {
 	const run = queueTail.then(fn, fn);
@@ -279,8 +279,8 @@ export function ensureSharedTranslation(
 			const content = contentOf(item);
 			if (!content) return null;
 			if (myTranslationOf(item)) return null; // 发送侧译文中途到位
-			const { askAI } = await import("@/lib/ask");
-			const { answer } = await askAI(translatePrompt(content, target));
+			const { generateContent } = await import("@/lib/content");
+			const { answer } = await generateContent(translatePrompt(content, target));
 			const text = answer.trim();
 			// AI 回复的结局分类（2026-11-16 collector_0853b8f8 重分类——此前复述/
 			//   系别不符/空回执一律记 same 永久短路，把「模型没执行翻译」误判成

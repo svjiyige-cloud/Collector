@@ -14,9 +14,7 @@ import { deleteToastId } from "@/lib/save-error";
 import { deleteToTrash, restoreTrashItem } from "@/lib/trash";
 import { readSnapshot, patchSnapshotMeta, upsertSnapshotResolved } from "@/lib/snapshot";
 import { removeVoiceLogByItems } from "@/lib/voice-log";
-import { readAsk } from "@/lib/ask";
 import { localProjectMentionsEnabled } from "@/features/items/mention-targets";
-import { forceLearnDesc, learnOnFixEnabled } from "@/lib/cat-learn";
 import { claimedOf } from "@/lib/task-zones";
 import { systemCatLabel } from "@/lib/cats";
 import { canDirect } from "@/lib/direct-project";
@@ -1577,34 +1575,13 @@ function openViaOpener(url: string) {
     .catch((err) => toast.error(t("actions.openLinkFail", { err: String(err) })));
 }
 
-// ─── 移回收集箱（取消归类）——2026-10-07 用户需求：条目带 AI 问答记录时
-//     先问要不要清掉（清除 = 彻底删除），保留则记录仍随条目（重新归入
-//     「疑问」可继续查看）。弹窗期间浮窗已收（弹窗单显规矩）。───
-export async function confirmClearAsk(items: Item[]): Promise<boolean> {
-  // 有实际轮次才弹确认：空 rounds 骨架（askAuto 关闭态占位 / 面板删空）
-  // 没有可清除的问答内容，静默放行
-  if (!items.some((it) => (readAsk(it)?.rounds.length ?? 0) > 0)) return false;
-  return confirmDialog({
-    title:
-      items.length > 1
-        ? t("actions.clearAskTitleMany", { n: items.length })
-        : t("actions.clearAskTitleOne"),
-    description: t("actions.clearAskDesc", { questionCat: t("cat.system.question") }),
-    confirmText: t("actions.clearAskConfirm"),
-    cancelText: t("actions.clearAskKeep"),
-    destructive: true,
-  });
-}
-
-/** 移回收集箱：category 置空 + catOrigin 删键；带问答记录先问（见上）。 */
+/** 移回收集箱：category 置空 + catOrigin 删键。 */
 export async function moveToInbox(items: Item[]): Promise<void> {
   if (items.length === 0) return;
-  const clear = await confirmClearAsk(items);
   db.transact(
     items.map((it) => {
       const meta = { ...(it.metadata ?? {}) } as Record<string, unknown>;
       delete meta.catOrigin;
-      if (clear) delete meta.ask;
       return db.tx.items[it.id].update({ category: null, metadata: meta });
     })
   );
@@ -1647,16 +1624,12 @@ export function acceptAutoCat(item: Item): void {
 
 /** 忽略建议：留在收集箱（判断档去 pending 保留——归类记录可查「建议被忽略」）。 */
 export function dismissAutoCat(item: Item): void {
-  const wasCat = pendingCatOf(item);
   const meta = { ...(item.metadata ?? {}) } as Record<string, unknown>;
   const mark = { ...(meta.autoCat as Record<string, unknown>) };
   delete mark.pending;
   meta.autoCat = mark;
   db.transact(db.tx.items[item.id].update({ metadata: meta }));
-  // 拒绝即纠错（2026-10-07 用户需求「拒绝后立即纠正描述」默认开）：被拒
-  // 分类的描述误导了这次判断，立即 force 重学吸收边界样本（绕 gap/冷却；
-  // learnOnFix 开关见设置「AI 归类」）
-  if (wasCat && learnOnFixEnabled()) void forceLearnDesc(wasCat);
+
 }
 
 /** 删除 AI 备注（2026-10-11 用户需求「允许手动删除 AI 的备注，不过它一般由
@@ -1724,7 +1697,7 @@ export async function assignRouteProject(
     })
   );
   try {
-    const r = await postAgentDispatch({ execution, cwd: routeRemoteCwd(project), text: routeBrief(item, project) });
+    const r = await postAgentDispatch({ execution, cwd: routeRemoteCwd(project), assignment: { ids: [item.id], project, create: false }, text: routeBrief(item, project) });
     db.transact(
       db.tx.items[item.id].update({
         metadata: {

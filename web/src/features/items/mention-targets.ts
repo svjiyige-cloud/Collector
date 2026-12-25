@@ -33,13 +33,6 @@ export interface AgentTarget {
 	 *  本地优先），服务端按该团队 settings teamAgent 行放行——成员未配私有
 	 *  Agent 也能 @（共享的语义本就如此）。 */
 	team?: true;
-	/** 内置 Collector 问答 Agent（2026-11-04 collector_87ecdde3「@collector，
-	 *  和 collector agent 交互——能调用工具、获取收集库任意数据、回答或
-	 *  触发动作」）：dispatchAgent 见此标记走问答派发（任务书要 agent 用
-	 *  collector MCP 工具查数据/执行动作，答案写回 metadata.agentChat.reply，
-	 *  前端右上角浮窗消费）。owner 走 gw 公共通道（本地优先）/成员走自己的
-	 *  私有 Agent——见 share.ts 的 dispatchCollectorAgent。 */
-	collector?: true;
 	/** 内置 @mac 直派（2026-11-04 collector_162a93ca「支持 @mac 直接派发给
 	 *  本地的 mac 执行」）：dispatchAgent 见此标记定向投 Mac 本机（device
 	 *  "mac"），cwd = Mac ~/.p/projects/ 项目根——任务书要求 Agent 在那里
@@ -76,19 +69,6 @@ export const PV_AGENT_CWD = "~/collector-agent";
 // 服务端按行放行——前端名单/高亮只是可见性闸，鉴权在 worker）。默认关。
 /** 共享 Agent 的固定 @别名（用户原话「默认叫 team-agent」）。 */
 export const TEAM_AGENT_ALIAS = "team-agent";
-
-// ── 内置 Collector 问答 Agent（2026-11-04 collector_87ecdde3）──
-// @collector = 与收集库本身对话的固定别名，**无需配置恒可用**（内置身份，
-// 不依赖私有 Agent 镜像/团队开关）：提问/下指令 → 后台 agent 会话用
-// collector MCP 工具查数据或执行动作 → 答案写回条目 metadata.agentChat，
-// 前端右上角浮窗展示（features/main/agent-chat-pop.tsx）。
-/** 问答 Agent 的固定 @别名。 */
-export const COLLECTOR_AGENT_ALIAS = "collector";
-
-/** 问答 Agent 的内置 target（恒定——名单/候选/消费三口径共用）。 */
-export function collectorAgentTarget(): AgentTarget {
-	return { alias: COLLECTOR_AGENT_ALIAS, name: "Collector agent", collector: true };
-}
 
 // ── 内置 @mac 直派（2026-11-04 collector_162a93ca）──
 // @mac = 直派**本地 Mac** 新开项目会话：cwd 固定 Mac ~/.p/projects/ 项目根
@@ -429,9 +409,6 @@ export interface MentionCandidate {
 	matches?: string[];
 	/** 团队共享 Agent 标记（2026-11-03）：chip 副文案「团队共享」的判据。 */
 	team?: boolean;
-	/** 内置 Collector 问答 Agent 标记（2026-11-04）：chip 副文案「查询/操作
-	 *  收集库」的判据。 */
-	collector?: boolean;
 	/** 内置 @mac 直派标记（2026-11-04）：chip 副文案「Mac 上开新项目」的判据。 */
 	mac?: boolean;
 	/** 本地项目标记（2026-11-04 collector_f0874721）：chip 副文案「Mac 本地
@@ -447,16 +424,8 @@ export interface MentionCandidate {
  *  人：主文本=展示名、点选插入=primary、过滤命中域=全部 token。 */
 export function mentionCandidates(): MentionCandidate[] {
 	const out: MentionCandidate[] = [{ token: "team", kind: "team" }];
-	// 内置 Collector 问答 Agent（2026-11-04 collector_87ecdde3）：恒可用，排
-	// 在私有 Agent 之前——@collector 提问/下指令，答案右上角浮窗展示
-	out.push({
-		token: COLLECTOR_AGENT_ALIAS,
-		name: collectorAgentTarget().name,
-		kind: "agent",
-		collector: true,
-	});
 	// 内置 @mac 直派（2026-11-04 collector_162a93ca）：owner-only（非 owner
-	// 名单不出现），排在 @collector 之后——「Mac 上开新项目」副文案见 suggest
+	// 名单不出现），仅在可用时展示——「Mac 上开新项目」副文案见 suggest
 	const mac = macAgentTarget();
 	if (mac) out.push({ token: mac.alias, name: mac.name, kind: "agent", mac: true });
 	// @ 的 agent 候选只认自己的私有 Agent（2026-11-01 三轮定案：全局通道在
@@ -656,9 +625,6 @@ function mentionList(): MentionList {
 	//    有效：configured → 同义映射自己的 Agent，未配置 → 消费时 dispatchAgent
 	//    toast 指引（不静默发空）。
 	const agents: AgentTarget[] = [];
-	// 内置 Collector 问答 Agent（2026-11-04）：恒进名单（classify/resolve/
-	// valid 高亮全链路生效；@agent 泛指语义不抢——collector 是独立别名）
-	agents.push(collectorAgentTarget());
 	// 内置 @mac 直派（2026-11-04）：owner-only 进名单（非 admin 手打 @mac
 	// 走 unknown；Mac 是 owner 的机器，成员没有对应落点）
 	const mac = macAgentTarget();
@@ -704,7 +670,7 @@ const maskLine = (ln: string): string => maskInlineCode(maskQuoted(ln), true);
  *  的视为纯文本，不参与分类（2026-11-02 collector_77003df4）。
  *  尾 + 形态（2026-11-04 collector_f0874721）：基名（去 +）优先按原语义
  *  消费——人/内置别名优先于「新建项目」（@feng+ 是发给 feng，不是建项目
- *  feng；@mac+/@collector+ 走内置）；其余名字 = 新建项目（plusTokenTarget，
+ *  feng；@mac+ 走内置）；其余名字 = 新建项目（plusTokenTarget，
  *  不依赖镜像）。 */
 export function classifyMentions(text: string, skip?: Set<string>): MentionHit[] {
 	const list = mentionList();
@@ -736,7 +702,7 @@ export function classifyMentions(text: string, skip?: Set<string>): MentionHit[]
 			else if (list.selfTokens.has(low) || (plus && list.selfTokens.has(baseLow)))
 				out.push({ token: tok, cls: "self" });
 			else if (agentByLow.has(low)) out.push({ token: tok, cls: "agent", agent: agentByLow.get(low)! });
-			// + 形态撞内置别名（@mac+/@collector+）：内置优先（项目不该抢
+			// + 形态撞内置别名（@mac+）：内置优先（项目不该抢
 			// 内置名的 + 变体——plusTokenTarget 不认内置名也到不了这里）
 			else if (plus && builtinByLow.has(baseLow))
 				out.push({ token: tok, cls: "agent", agent: builtinByLow.get(baseLow)! });

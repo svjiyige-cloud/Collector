@@ -38,7 +38,7 @@ const routerDaily: Dict = {
   "routerDaily.unrouted": "未归属条目",
   "routerDaily.unrouted.empty": "当日无未归属",
   "routerDaily.badge.unrouted": "留箱",
-  "routerDaily.aux": "疑问 {q} · 待办 {t} · 探索 {e} · 派发失败 {f}",
+  "routerDaily.aux": "待办 {t} · 探索 {e} · 派发失败 {f}",
   "routerDaily.generatedAt": "生成于 {time}",
 };
 

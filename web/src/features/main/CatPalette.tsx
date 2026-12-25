@@ -17,7 +17,6 @@ import {
   Compass,
   FolderKanban,
   FolderTree,
-  HelpCircle,
   Inbox,
   Link,
   ListChecks,
@@ -41,7 +40,6 @@ import {
   DECISION_CAT,
   EXPLORE_CAT,
   LINK_CAT,
-  QUESTION_CAT,
   REMIND_CAT,
   SCHEDULE_CAT,
   TODO_CAT,
@@ -108,7 +106,6 @@ export function CatPalette({
     unassignedCount: number;
     archivedCount: number;
     remindCount: number;
-    questionCount: number;
     linkCount: number;
     exploreCount: number;
     todoCatCount: number;
@@ -155,7 +152,6 @@ export function CatPalette({
     const sys: PalEntry[] = [];
     const sysDefs: Array<[string, LucideIcon, string, number, boolean]> = [
       [t("cat.system.remind"), Bell, REMIND_CAT, counts.remindCount, false],
-      [t("cat.system.question"), HelpCircle, QUESTION_CAT, counts.questionCount, false],
       [t("cat.system.link"), Link, LINK_CAT, counts.linkCount, false],
       [t("cat.system.explore"), Compass, EXPLORE_CAT, counts.exploreCount, false],
       [t("cat.system.todo"), ListTodo, TODO_CAT, counts.todoCatCount, true],

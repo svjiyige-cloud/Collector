@@ -25,8 +25,6 @@ export function systemCatLabel(
   const label = t(
     top === REMIND_CAT
       ? "cat.system.remind"
-      : top === QUESTION_CAT
-        ? "cat.system.question"
         : top === LINK_CAT
           ? "cat.system.link"
           : top === TODO_CAT
@@ -47,17 +45,11 @@ export function systemCatLabel(
  *  自动归入（手动选了分类的优先）；logo 菜单里固定渲染在归档上方、不进
  *  词表（改名/删除对它天然不可达）。归类浮窗照常可手动归入。 */
 export const REMIND_CAT = "提醒";
-/** 系统分类「疑问」「链接」（2026-10-24 collector_af9d1079 用户需求「也
- *  作为系统分类，固定，加前图标」）：疑问 = AI 问询的目标分类（ask watcher
- *  只问询归入它的条目）；链接 = 链接条目书签式渲染的分类强制开关
- *  （2026-10-22 收口）。两者从普通词表升格——固定项渲染、不可改名/删除，
- *  归类浮窗照常可手动归入。 */
-export const QUESTION_CAT = "疑问";
 export const LINK_CAT = "链接";
 /** 系统分类「探索」（2026-10-26 collector_9371ff4d 用户需求「把探索也作为
  *  系统分类」）：路由 Agent 把需要外部研究/查证的探索类条目归入此分类，
  *  并派云端 Agent（完整工具栈）处理；成果经 metadata.explore 写回（见
- *  lib/explore），卡片上「Agent 探索」徽标点开查看。同疑问/链接：固定项
+ *  lib/explore），卡片上「Agent 探索」徽标点开查看。同链接：固定项
  *  渲染、不可改名/删除，归类浮窗照常可手动归入。 */
 export const EXPLORE_CAT = "探索";
 /** 系统分类「待办」（2026-10-26 collector_d082e4c7 用户需求「新增待办系统
@@ -92,8 +84,6 @@ export const SCHEDULE_CAT = "Agent 定时/循环";
 export const isSystemCat = (p: string) =>
   p === REMIND_CAT ||
   p.startsWith(REMIND_CAT + CAT_SEP) ||
-  p === QUESTION_CAT ||
-  p.startsWith(QUESTION_CAT + CAT_SEP) ||
   p === LINK_CAT ||
   p.startsWith(LINK_CAT + CAT_SEP) ||
   p === EXPLORE_CAT ||
@@ -363,7 +353,7 @@ export function moveCatPaths(cats: string[], from: string, to: string): string[]
     .filter((c): c is string => c !== null);
 }
 
-// ─── 描述 map 的路径改写（2026-10-06 jev 自学习：categoryDesc 的 key 是
+// ─── 描述 map 的路径改写（2026-10-06 分类描述：categoryDesc 的 key 是
 //     分类全路径，改名/删除时与词表同步改写——泛型值，与上面三件套一一对应）───
 
 /** 改名：key 精确命中 + 后代前缀整体改写（值不动）。 */
