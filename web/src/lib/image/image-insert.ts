@@ -251,6 +251,7 @@ export async function insertImages(
     }
     if (offline) {
       const marker = enqueuePendingImage(blob, EXT_BY_TYPE[blob.type] ?? "png");
+      warmPendingUrl(marker.slice("img-pending:".length), blob);
       insertAtCursor(marker)
       rescrollAfterImgLoad(marker); // pending 图 blob URL 异步挂上后同样长高
       continue;

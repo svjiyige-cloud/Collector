@@ -90,6 +90,28 @@
 .quick-head button svg { width: 16px; height: 16px; stroke-width: 1.75; }
 .quick-head button:last-child svg { width: 17px; height: 17px; }
 .quick-writing .tiptap { caret-color: var(--run-ink); }
+/* pending 图片和已上传图片同为块节点，避免浏览器把行首输入吸附到行内图片前。 */
+.quick-writing .tiptap .img-wrap {
+  display: block !important;
+  max-width: 100%;
+}
+.quick-writing .tiptap .img-wrap:not(.img-pending-box) { width: fit-content; }
+/* 空段保持常亮。首字进入 DOM（含输入法预编辑）立即交回原生光标。 */
+.quick-writing:not(.voice-caret-off) .tiptap:focus .quick-image-caret:has(> br.ProseMirror-trailingBreak:only-child) {
+  position: relative;
+  caret-color: transparent;
+}
+.quick-writing:not(.voice-caret-off) .tiptap:focus .quick-image-caret:has(> br.ProseMirror-trailingBreak:only-child)::after {
+  content: "";
+  position: absolute;
+  inset-inline-start: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 2px;
+  height: 1.2em;
+  background: var(--run-ink);
+  pointer-events: none;
+}
 .quick-writing .tiptap:has(.img-wrap) {
   padding-bottom: 8px;
   padding-inline: 2px;

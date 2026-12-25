@@ -11,6 +11,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { Check, Eraser, Feather, History, ImagePlus, Layers, NotebookPen, Paperclip, Pin, Search, X, AtSign, Hash, Slash } from "lucide-react";
 import { DevBadge } from "@/components/dev-badge";
 import { EditorContent, useEditor } from "@tiptap/react";
+import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import StarterKit from "@tiptap/starter-kit";
 import { TaskList } from "@tiptap/extension-list";
 import { TaskItemCopy } from "@/lib/task-item-ext";
@@ -590,6 +591,17 @@ export function QuickCapture({ main }: { main?: MainCapture }) {
         },
         ...imageEditorProps(() => editorRef.current),
         scrollMargin: 8,
+        // WKWebView 有时到首字上屏才绘制图下空段的原生光标。只标记当前插入点，
+        // 输入、移走选区或全选时随事务移除，不往正文插零宽字符。
+        decorations: ({ doc, selection }) => {
+          const { $from, empty } = selection;
+          if (!empty || $from.parent.type.name !== "paragraph" || $from.parent.content.size) return null;
+          const start = $from.before();
+          if (doc.resolve(start).nodeBefore?.type.name !== "image") return null;
+          return DecorationSet.create(doc, [
+            Decoration.node(start, $from.after(), { class: "quick-image-caret" }),
+          ]);
+        },
         // 复制出口（2026-11-20 collector_92a15239「直接选中 copy 不要 md 链接
         // 格式——命令就应该是纯命令」）：codeBlock 纯代码优先，其余 md 序列化
         // 后链接拍平（stripLinkMd）——`[text](href)` 复制成显示文本，其他 md
