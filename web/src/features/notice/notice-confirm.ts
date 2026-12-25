@@ -1,3 +1,4 @@
+import { actionBrief, confirmBrief, confirmationInput } from "../../../shared/taskbook.mjs";
 // ─── 通知 confirm 回执 + run 程序化动作（从 notice-action-writes.ts 拆出——
 //     文件行数守卫 550 触顶拆分，2026-12-09 发版拦截时）───
 //
@@ -64,14 +65,7 @@ async function runFromNotice(item: NoticeItem, action: NoticeAction): Promise<bo
   const cwd = routeRemoteCwd(project);
   // 精简任务书：**不带通知正文**（run 的语义就是自包含——上下文大项一个
   // 都不重放）；只带标题/来源 id 作回执定位与「按钮已授权」的交代
-  const title = String(item.title || "系统通知").replace(/\s+/g, " ").slice(0, 60);
-  const hint = action.hint?.trim();
-  const brief = `【通知动作·程序化执行】${title}
-${project} · ${item.id} · 用户已授权「${action.label}」${hint ? `（${hint}）` : ""}
-
-${spec.task}
-
-直接执行，用 add_items notice:true 回复一次。成功时标题写「动作完成：<摘要>」，正文先写结论再列要点。失败或缺参数时说明原因，不猜测。`;
+  const brief = actionBrief({ noticeTitle: item.title, project, itemId: item.id, actionLabel: action.label, hint: action.hint?.trim(), task: spec.task });
   const device = spec.where === "cloud" ? "hong1" : spec.where === "mac" ? "mac" : undefined;
   try {
     const r = await postAgentDispatch({ cwd, text: brief, ...(device ? { device } : {}) });
@@ -89,24 +83,8 @@ ${spec.task}
   }
 }
 
-const CF_MAX_BODY = 1200;
-
-/** confirm 回执任务书（continueFromNotice 的无输入版）：首行点明「这是你
- *  等待的决定的回执」，label/value 原样带入，通知正文作背景。 */
 function noticeConfirmBrief(item: NoticeItem, action: NoticeAction, routing: NoticeConfirmRouting): string {
-  const body = String(item.body || "").slice(0, CF_MAX_BODY);
-  const title = String(item.title || "系统通知").replace(/\s+/g, " ").slice(0, 60);
-  const hint = action.hint?.trim();
-  const value = action.value?.trim();
-  const brief = `【通知回执】${title}
-${routing.project} · ${item.id}
-用户已选「${action.label}」${hint ? `（${hint}）` : ""}${value ? `，值为 ${value}` : ""}。按此决定继续执行，无需重复确认。
-
-通知原文
-${body || "（无）"}
-
-用 add_items notice:true 回复一次，标题「已完成：<摘要>」，正文先写结论再列要点。能自己做的直接做完，非必要不问；必须用户本人定或做的，直接问用户。`;
-  return brief.length > 7900 ? brief.slice(0, 7900) : brief;
+  return confirmBrief(item, action, routing.project);
 }
 
 /** confirm 回执提交（NoticeActionRow 的 useNoticeConfirm 调用）：
@@ -123,11 +101,7 @@ export async function confirmFromNotice(
     // 无路由兜底：回执落收集箱（confirm 落箱形态——title 直书「确认：<label>」，
     // 正文带回执值 + 通知背景，路由按 tags/正文判定派发）
     const title = String(item.title || "系统通知").replace(/\s+/g, " ").slice(0, 60);
-    const value = action.value?.trim();
-    const body =
-      `—— 用户的确认回执（来自通知按钮） ——\n用户点击了「${action.label}」按钮${value ? `，回执值：${value}` : ""}。` +
-      `\n—— 来源通知正文（背景） ——\n${String(item.body || "").slice(0, CF_MAX_BODY) || "（无）"}` +
-      `\n\n—— 来源通知：${item.id}`;
+    const body = confirmationInput(item, action);
     const id = newItemId();
     void db.transact(
       db.tx.items[id].update({

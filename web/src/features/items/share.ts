@@ -13,7 +13,7 @@ import { upsertIntoSnapshot } from "@/lib/snapshot";
  * 行 shareSeenAt，成员端 = 自己的命名空间行——收件横幅/跨端同步见
  * features/main/shared-banner.tsx）。
  */
-import { dispatchBrief, existingProject } from "@/lib/dispatch-brief";
+import { dispatchBrief, existingProject, newProject, collectorBrief, agentBrief } from "@/lib/dispatch-brief";
 import { trackOnlineJob } from "@/lib/online-jobs";
 import { openDispatchExecution } from "./dispatch-execution";
 import { DEFAULT_EXECUTION, PROJECT_EXECUTION, executionOf, groupByExecution, type AgentExecution } from "@/lib/agent-execution";
@@ -172,10 +172,7 @@ export const isAgentShare = (shareToUid: string | null | undefined): boolean =>
  *  模板）——周期语义兜底段据此生效（2026-11-03 用户定案「有一些可能你还是
  *  识别不到啊，agent 那边要兜底啊」：正则永远有漏网，识别不到的由执行 Agent
  *  自行判断周期意图并转登记定时任务，而不是干一次就完）。 */
-export function agentBrief(item: Pick<Item, "id" | "title" | "body">): string {
-	return dispatchBrief([item], "@agent", `明确要求周期执行时，按全局 CLAUDE.md 用 POST /api/schedule 登记 recurring，未指定时间则下周期首日 09:00 首跑。成功后用 ai_note 告知周期和首跑时间。缺文档或凭据时用 add_items 新建「【需转定时】」任务，写明周期和建议首跑时间。周期意图不明确则执行一次。
-若交付物是报告，用 add_items 发送一次，title 概括主题，body 放 Markdown 全文，notice:{level:"info",kind:"agent-report"}，注明 source，再完成原条目。`);
-}
+export { agentBrief };
 
 /** 派活（fire-and-forget 语义：调用方不 await 阻塞保存；HTTP 响应内部等——
  *  失败 toast 服务端文案，条目不动）。成功记档 metadata.agentDispatch（卡片
@@ -249,18 +246,6 @@ async function registerAgentSchedule(
 // collector 项目）；成员 → 自己的私有 Agent（未配 toast 拦截，同 @agent
 // 语义）。失败条目保持普通条目（不标记），用户内容无损。
 
-/** 问答任务书：原文 + 角色 + 回写协议（答案进 metadata.agentChat，不是
- *  ai_note——待阅不收问答，浮窗/条目详情直读 agentChat.reply）。 */
-function collectorBrief(item: Pick<Item, "id" | "title" | "body">): string {
-	return `${item.title ? item.title + "\n" : ""}${item.body}
-
----
-【任务来源】Collector @collector。先用 search_items ids:["${item.id}"] 读取最新需求，按需查询或操作收集库。
-周期请求按全局 CLAUDE.md 用 POST /api/schedule 登记 recurring 并在答复中说明。缺文档或凭据时执行一次。
-用 update_items items:[{id:"${item.id}",metadata:{agentChat:{status:"answered",reply:"<答案>",at:<当前毫秒>}}}] 回答。Markdown 限 2000 字，过长则用 add_items 存全文（source:"agent:collector"），答复给结论和出处。
-写回后 resolve_items ids:["${item.id}"]，不写 ai_note。缺必要输入时改用 add_items notice:true 提问，保留领取。`;
-}
-
 // ── @mac 直派 Mac 新项目（2026-11-04 collector_162a93ca「支持 @mac 直接
 //    派发给本地的 mac 执行。这个场景固定是在本地的 ~/.p/projects/ 目录下
 //    新开 cc 会话，然后把后边的输入作为初始 prompt 触发，然后 Agent 自己
@@ -274,7 +259,7 @@ function collectorBrief(item: Pick<Item, "id" | "title" | "body">): string {
  *  回写指令。不吃周期兜底（@mac 语义就是「立即开新项目」，周期诉求走
  *  @agent 的定时分流）。 */
 function macBrief(item: Pick<Item, "id" | "title" | "body">): string {
-	return dispatchBrief([item], "@mac", "在 Mac 的 ~/.p/projects/ 下按主题新建英文 kebab-case 子目录。同主题目录可复用，不覆盖已有内容。按需 git init、搭建项目、实现并自测。");
+	return dispatchBrief([item], "@mac", newProject());
 }
 
 /** 派活成功 = 条目立即「进行中」（2026-11-09 collector_5abb24f6 用户定案
@@ -343,9 +328,7 @@ function projectBrief(
 	item: Pick<Item, "id" | "title" | "body">,
 	opts: { name: string; create: boolean }
 ): string {
-	const scene = opts.create
-		? `在 Mac 的 ~/.p/projects/ 下创建 ${opts.name}，中文或空格转英文 kebab-case。同名目录复用，不覆盖已有内容。按需 git init、搭建项目、实现并自测。`
-		: existingProject(opts.name);
+	const scene = opts.create ? newProject(opts.name) : existingProject(opts.name);
 	return dispatchBrief([item], `@${opts.name}${opts.create ? "+" : ""}`, scene);
 }
 
@@ -475,7 +458,7 @@ function projectBatchBrief(
 	opts: { name: string }
 ): string {
 	return dispatchBrief(items, `批量派发（${items.length} 条）`,
-		`${existingProject(opts.name)} 合并处理相关需求，逐条验证。说明哪些条目不属于本项目，保留未完成项。`);
+		existingProject(opts.name));
 }
 
 const sendingProjects = new Set<string>();

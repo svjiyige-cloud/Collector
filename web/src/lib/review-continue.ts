@@ -1,3 +1,4 @@
+import { reviewBrief } from "../../shared/taskbook.mjs";
 // ─── 待阅「指定下一步继续」（2026-10-31 collector_10999e7a 用户需求「待阅
 //     那边的 AI 备注弹窗，也要允许指定下一步行动，然后继续」）───
 // 用户在待阅 AI 备注弹窗读完 agent 交付报告后，若还需要继续做，写下一步
@@ -92,12 +93,5 @@ export function continueBrief(
   project: string,
   quote?: string,
 ): string {
-  const brief = `【继续执行】${String(item.title || item.body || "续做").replace(/\s+/g, " ").slice(0, 36)}
-${project} · ${item.id}
-
-${reviewInstruction(nextAction.slice(0, MAX_NEXT), quote)}
-
-沿用原会话。若为新会话，用 claim_items 接管（ids 和 takeover_ids 均为 ["${item.id}"]，dismiss_rest:false），再用 search_items 读取需求和上轮 aiNote。
-验证后写 1–2 句 ai_note，再 resolve_items，不另发通知。能自己做的直接做完（含修复、发版部署），非必要不问，只有必须用户本人定或做的才问；缺资料或无法完成时保留领取，用 add_items notice:true 说明卡点。发给客户或第三方的消息须用户明示。`;
-  return brief.length > 7900 ? brief.slice(0, 7900) : brief;
+  return reviewBrief(item, reviewInstruction(nextAction.slice(0, MAX_NEXT), quote), project);
 }

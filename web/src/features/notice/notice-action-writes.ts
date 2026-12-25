@@ -1,3 +1,4 @@
+import { QUOTE_HEADER, noticeBrief, followUpBrief } from "../../../shared/taskbook.mjs";
 // ─── 通知动作执行器 + 目标定点订阅（从 notice-actions.tsx 拆出——文件行数
 //     守卫 550 触顶拆分，2026-11-08 collector_56389512 dispatch-cloud 落地时）───
 // 写路径全走 db.transact（乐观 + 离线队列，due-snooze 同款），blockedWrite
@@ -136,7 +137,6 @@ export function applyDispatchCloud(target: Item): boolean {
  *     书要求完成后用 MCP add_items notice 通道发一条结果通知（从通知来、
  *     回通知去——通知行没有条目语义，别把结果写回任务条目）。 */
 
-const NC_MAX_NEXT = 1500;
 const NC_MAX_BODY = 1200;
 
 /** 待决定事项在事件备注里。新会话和路由也需要看到选项原文。 */
@@ -149,7 +149,7 @@ function noticeBackground(item: NoticeItem) {
 function quoteBlockOf(quote?: string): string {
   const qt = quote?.trim();
   return qt
-    ? `\n—— 用户引用的通知原文（选中片段，指令针对这段） ——\n${qt
+    ? `${QUOTE_HEADER}${qt
         .split("\n")
         .map((l) => `> ${l}`)
         .join("\n")}\n`
@@ -172,27 +172,8 @@ function noticeContinueBrief(
   quote?: string,
   reply = false,
 ): string {
-  const body = noticeBackground(item);
-  const title = String(item.title || "系统通知").replace(/\s+/g, " ").slice(0, 60);
-  const quoteBlock = quoteBlockOf(quote);
-  // 措辞按有无会话分（2026-11-25 collector_6ba60ed7）：resume 形态「上下文
-  // 已在直接执行」；仅项目路标形态（脚本类通知）是全新会话——交代清楚
-  // 通知正文就是全部背景，别去找不存在的先前上下文
-  const ask = reply
-    ? "用户回复\n下面是用户对这条通知里待决定/待回复事项的直接答复——按它执行，同一件事不要再问一遍："
-    : "用户要求";
-  const brief = `【通知${reply ? "回复" : "续做"}】${title}
-${cont.project} · ${item.id} · ${resume ? "沿用原会话" : "新会话，以下方通知为背景"}
-
-${ask}
-${nextAction.slice(0, NC_MAX_NEXT)}
-${quoteBlock}
-通知原文
-${body || "（无）"}
-
-只执行本轮要求，不接管、重开或完成条目，不改定时状态。
-用 add_items notice:true 回报一次，标题「续做完成：<摘要>」，正文先写结论再列要点。能自己做的直接做完，非必要不问，只有必须用户本人定或做的才问；缺资料时改发通知说明卡点。`;
-  return brief.length > 7900 ? brief.slice(0, 7900) : brief;
+  return noticeBrief({ title: item.title, project: cont.project, id: item.id, resume, reply,
+    text: nextAction, quote: quoteBlockOf(quote), background: noticeBackground(item) });
 }
 
 /** sid 定位：留痕 sid 直读 → agentSessions 行换算兜底（key → sid，Mac hook
@@ -340,10 +321,7 @@ export async function followUpFromNotice(item: NoticeItem, nextAction: string, q
   // 回复形态（opts.reply）：标题与正文交代成「用户对待决定事项的答复」，
   // 路由判定不靠标题前缀（认 noticeFollowUp + tags），措辞只给读到的会话看
   const reply = !!opts?.reply;
-  const body =
-    `—— 用户的${reply ? "回复" : "追问指令"}（来自通知${reply ? "；针对待决定/待回复事项，按它执行，不要再问同一件事" : ""}） ——\n${text.slice(0, NC_MAX_NEXT)}\n${quoteBlock}` +
-    `\n—— 来源通知正文（背景） ——\n${noticeBackground(item) || "（无）"}` +
-    `\n\n—— 来源通知：${item.id}`;
+  const body = followUpBrief({id: item.id, reply, text, quote: quoteBlock, background: noticeBackground(item)});
   const id = newItemId();
   try {
     await db.transact(

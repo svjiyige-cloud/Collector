@@ -1442,7 +1442,10 @@ export function showItemMenuAt(
     menu.style.bottom = `${window.innerHeight - y + 8}px`;
     menu.style.maxHeight = `${y - 16}px`;
   } else {
-    menu.style.top = `${Math.min(y, window.innerHeight - rect.height - 8)}px`;
+    // 展开「更多」或搜索后菜单会变高。按实际 top 留出底边，缩窗时同步上移。
+    const top = `clamp(8px, ${y}px, 100dvh - ${rect.height + 8}px)`;
+    menu.style.top = top;
+    menu.style.maxHeight = `calc(100dvh - ${top} - 8px)`;
   }
   menu.classList.add("menu-in");
   itemMenuEl = menu;
