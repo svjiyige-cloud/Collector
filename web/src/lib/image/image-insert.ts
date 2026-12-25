@@ -38,21 +38,10 @@ import { resolveImageBlob } from "./image-sniff";
 type DeferredUpload = { blob: Blob; timer: number };
 const deferredUploads = new Map<string, DeferredUpload>();
 
-/** 立即上传 in-flight 登记（2026-11-14 collector_5d8e5f4d「图片/附件占位
- *  永远不物化」根因修复）：blob URL → { blob, markerId? }。
- *  桌面 WKWebView 里 materialize 的 fetch(blob:tauri://…) 兜底并不可靠
- *  （保存先于上传完成 200ms 的窗口里拿不回 blob → 死 blob: URL 落库，
- *  设备日志实锤），而 uploadAndReplace 的闭包里 blob 明明还在手上——
- *  上传全程登记到此表，materialize 优先从内存拿引用，零 fetch。
- *  markerId：materialize 把文档 blob: 换成 marker 时回写——上传完成后
- *  withImageNodes 按 oldSrc 替换必然 miss（文档已变），此时凭 markerId
- *  把已上传的 URL 挂给队列项（markPendingUploaded），上传成果不丢、
- *  outbox 直接回填不重传。
- *  ⚠️ markerId 是「上传成果交接」的凭据（2026-12-01 collector_834fa798）：
- *  回复弹窗「贴图 → 立刻发送」时上传还在飞，发送即关窗销毁编辑器——旧实现
- *  在编辑器已销毁时直接 return，**传好的 URL 被丢掉**（队列项没有 url，只能
- *  等 outbox 从 IndexedDB 重传）。现只要 markerId 在手，文档在不在都交接。 */
-const inflightUploads = new Map<string, { blob: Blob; markerId?: string }>();
+/** 保存时从内存取原图，避免 WKWebView 读不到 blob: URL。
+ *  首传、占位和重试共用 id。保存先到时用 markerId 交给队列（即使编辑器
+ *  已关），上传先到时保存直接用 url，不用等预览图加载完成。 */
+const inflightUploads = new Map<string, { blob: Blob; id: string; markerId?: string; url?: string }>();
 
 /** 失败/离线降级：占位 src 换 img-pending marker（灰块），blob 入队等重传。 */
 function degradeToPending(editor: Editor, oldSrc: string, blob: Blob): void {
@@ -60,7 +49,7 @@ function degradeToPending(editor: Editor, oldSrc: string, blob: Blob): void {
     URL.revokeObjectURL(oldSrc);
     return;
   }
-  const marker = enqueuePendingImage(blob, EXT_BY_TYPE[blob.type] ?? "png");
+  const marker = enqueuePendingImage(blob, EXT_BY_TYPE[blob.type] ?? "png", undefined, inflightUploads.get(oldSrc)?.id);
   // 换 marker 前预热会话缓存（2026-10-25 PGfA5q4n「编辑框闪一下」）：
   // marker nodeView 渲染走 pendingObjectUrl，缓存已热 = 同步命中，灰块
   // DOM 建了但从未绘制——blob 图→marker 无视觉跳变（IDB 异步取才有灰块闪烁窗）
@@ -81,7 +70,9 @@ export async function uploadAndReplace(
   oldSrc: string,
   blob: Blob
 ): Promise<void> {
-  inflightUploads.set(oldSrc, { blob });
+  // 首传和保存占位共用文件名。即使窗口提前退出，其他设备也能按标记找到原图。
+  const id = crypto.randomUUID();
+  inflightUploads.set(oldSrc, { blob, id });
   // 上传进度登记（key = blob URL，nodeView 就按它订阅）：编辑器里这张图
   // 正在传多少（collector_9ba4020f 大文件进度可见）
   const onProgress = (loaded: number, total: number) => {
@@ -91,11 +82,11 @@ export async function uploadAndReplace(
     if (mid) touchPendingUpload(mid);
   };
   try {
-    const remoteUrl = await uploadImage(blob, onProgress);
+    const remoteUrl = await uploadImage(blob, onProgress, id);
+    const inflight = inflightUploads.get(oldSrc);
+    if (inflight) inflight.url = remoteUrl;
     finishUpload(oldSrc, true);
-    // 已物化成 marker（文档/库里的占位归 outbox 队列管）：把 URL 交接给队列项
-    // ——outbox 直接回填，不从 IndexedDB 重传；文档已被销毁也一样交接
-    const markerId = inflightUploads.get(oldSrc)?.markerId;
+    const markerId = inflight?.markerId;
     if (markerId) {
       markPendingUploaded(markerId, remoteUrl);
     } else {
@@ -314,6 +305,12 @@ export async function materializeBlobImages(
   for (const src of blobSrcs) {
     const deferred = deferredUploads.get(src);
     const inflight = inflightUploads.get(src);
+    // 上传完成后编辑器仍在预载远端图片，此时保存直接使用已确认的地址。
+    if (inflight?.url) {
+      const url = inflight.url;
+      withImageNodes(editor, src, (tr, pos) => tr.setNodeMarkup(pos, undefined, { src: url }));
+      continue;
+    }
     let blob: Blob | null = null;
     if (deferred) {
       clearTimeout(deferred.timer);
@@ -333,7 +330,7 @@ export async function materializeBlobImages(
       }
     }
     if (!blob || editor.isDestroyed) continue;
-    const marker = enqueuePendingImage(blob, EXT_BY_TYPE[blob.type] ?? "png", opts?.itemId);
+    const marker = enqueuePendingImage(blob, EXT_BY_TYPE[blob.type] ?? "png", opts?.itemId, inflight?.id);
     const markerId = marker.slice("img-pending:".length);
     const replaced = withImageNodes(editor, src, (tr, pos) =>
       tr.setNodeMarkup(pos, undefined, { src: marker, alt: "" })

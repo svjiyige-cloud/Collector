@@ -32,6 +32,9 @@ import {
 const DB_NAME = "collector-image-outbox";
 const STORE = "blobs";
 const QUEUE_KEY = "collector:image-outbox";
+export function isImageQueueKey(key: string | null): boolean {
+	return key === QUEUE_KEY || !!key?.startsWith(QUEUE_KEY + ":row:");
+}
 export interface PendingImage {
 	id: string;
 	ext: string;
@@ -101,11 +104,11 @@ export function warmPendingUrl(id: string, blob: Blob): void {
 export async function pendingObjectUrl(id: string): Promise<string | null> {
 	const hit = pendingUrls.get(id);
 	if (hit) return hit;
+	await whenPendingBlobReady(id);
 	const blob = await getBlob(id);
 	if (!blob) return null;
-	const url = URL.createObjectURL(blob);
-	pendingUrls.set(id, url);
-	return url;
+	warmPendingUrl(id, blob);
+	return pendingUrls.get(id)!;
 }
 function openDb(): Promise<IDBDatabase> {
 	return new Promise((resolve, reject) => {
@@ -163,7 +166,9 @@ function writeQueue(q: PendingImage[]) {
       if (!prev || Object.keys(prev).length !== Object.keys(item).length ||
           (Object.keys(item) as (keyof PendingImage)[]).some(k=>item[k]!==prev[k])) pendingImages.put(item);
     }
-  } catch {}
+  } catch (e) {
+    logDiag("img-outbox", `队列写入失败：${String(e)}`, "error");
+  }
 }
 /** 队列项就地改字段（读-改-写）。项不在（已出队/已回填）= 无事。 */
 function updatePending(id: string, fn: (p: PendingImage) => void): boolean {
@@ -225,8 +230,7 @@ export const pendingQueue = readQueue;
  *  itemId：保存路径物化时的目标条目 id（回填按 id 直查，见 PendingImage）。
  *  持久化写盘异步进行、句柄登记在 `persisting`——首传前调用方应
  *  `await whenPendingBlobReady(id)`（见 attachment 链路）。 */
-export function enqueuePendingImage(blob: Blob, ext: string, itemId?: string): string {
-	const id = crypto.randomUUID();
+export function enqueuePendingImage(blob: Blob, ext: string, itemId?: string, id: string = crypto.randomUUID()): string {
 	// 持久化失败必须可观测（曾 fire-and-forget 静默吞：队列在、blob 不在，
 	// 重传恒「blob 不在 IndexedDB」且无从排查起）
 	const write = putBlob(id, blob)
@@ -255,7 +259,7 @@ export function bindPendingItem(ids: string[], itemId: string): void {
 	const q = readQueue();
 	let changed = false;
 	for (const p of q)
-		if (!p.itemId && !p.url && ids.includes(p.id)) {
+		if (!p.itemId && ids.includes(p.id)) {
 			p.itemId = itemId;
 			changed = true;
 		}
@@ -348,6 +352,11 @@ export function removePendingImages(ids: string[]): void {
 	writeQueue(readQueue().filter((p) => !set.has(p.id)));
 	for (const id of ids)
 		void whenPendingBlobReady(id).then(() => delBlob(id));
+}
+
+/** 正文和 IDB 仍在，队列记录却丢失。只恢复索引，不重写原文件。 */
+export function restoreImageTask(id: string, ext: string, itemId: string) {
+	if (!isPendingQueued(id)) pendingImages.put({ id, ext, itemId, createdAt: Date.now() });
 }
 
 export const pendingImageCount = () => readQueue().length;

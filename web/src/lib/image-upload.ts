@@ -70,9 +70,9 @@ export async function uploadBlob(
 /** 上传一张图，返回公开 URL（uploadBlob 的图片包装：补复制缓存——数据
  *  就在手（刚上传），按最终 URL 预填，之后右键复制零请求零流量，
  *  2026-10-31 collector_86f4deeb 用户实锤「每取一次就多耗一次钱」）。 */
-export async function uploadImage(blob: Blob, onProgress?: ProgressFn): Promise<string> {
+export async function uploadImage(blob: Blob, onProgress?: ProgressFn, id: string = crypto.randomUUID()): Promise<string> {
   const ext = EXT_BY_TYPE[blob.type] ?? "png";
-  const url = await uploadBlob(`${crypto.randomUUID()}.${ext}`, blob, onProgress);
+  const url = await uploadBlob(`${id}.${ext}`, blob, onProgress);
   cacheImageBlob(url, blob);
   return url;
 }

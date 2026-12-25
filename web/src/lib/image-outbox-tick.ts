@@ -23,12 +23,17 @@
  */
 import { db, type Item } from "@/lib/realtime";
 import { drainReplicaQueue } from "@/lib/file-mirror";
-import { indexPending, sweepBackfillMap, withTimeout } from "@/lib/image-backfill";
+import { indexPending, lookupBackfill, sweepBackfillMap, withTimeout } from "@/lib/image-backfill";
 // 账户数据域裁剪（2026-10-27 collector_92a8c438）：图片回填只处理本账户条目
+import { loadAuth } from "@/lib/platform-auth";
+import { EXT_BY_TYPE } from "@/lib/image-upload";
 import { scopeItems } from "@/lib/item-scope";
 import {
 	UP_STALE_MS,
 	flushImageOutbox,
+	getBlob,
+	isImageQueueKey,
+	restoreImageTask,
 	pendingQueue,
 	setOutboxWake,
 } from "@/lib/image-outbox";
@@ -64,6 +69,38 @@ function outboxWaitMs(now = Date.now()): number | null {
  *  条目可能在已解决/归档里。有 itemId 的项按 id 直查，不依赖补拉。 */
 function needWidePool(idx: PendingIndex): boolean {
 	return pendingQueue().some((p) => !p.dead && !p.itemId && !idx.has(p.id));
+}
+
+/** 本地文件和队列索引分开存储。只为当前账号自己的正文图片补回缺失的任务，
+ *  并在上传前核实云端仍引用它，避免用旧快照复活已被删除或替换的图片。 */
+async function restoreMissingTasks(idx: PendingIndex) {
+	if (!idx.size || !navigator.onLine || db.getStatus() !== "open") return;
+	const auth = loadAuth();
+	if (!auth?.uid || auth.readonly) return;
+	const queued = new Set(pendingQueue().map(p => p.id));
+	for (const [id, refs] of idx) {
+		if (queued.has(id) || lookupBackfill(id)) continue;
+		const image = new RegExp(`!\\[[^\\]]*\\]\\(img-pending:${id}\\)`);
+		const item = refs.find(it => it.ownerUid === auth.uid && image.test(it.body));
+		if (!item) continue;
+		try {
+			const blob = await getBlob(id);
+			const ext = blob && EXT_BY_TYPE[blob.type];
+			if (!ext) continue;
+			const { data } = await withTimeout(
+				db.queryOnce({ items: { $: { where: { id: item.id } } } } as const),
+				8_000, "queryOnce"
+			);
+			const row = (data as { items?: Item[] } | null)?.items?.[0];
+			const current = loadAuth();
+			if (row?.id === item.id && row.ownerUid === auth.uid && image.test(row.body) &&
+				current?.uid === auth.uid && !current.readonly && !lookupBackfill(id)) {
+				restoreImageTask(id, ext, item.id);
+			}
+		} catch {
+			// 存储不可用或查询超时，保留本机原图，等下次唤醒再核对。
+		}
+	}
 }
 
 /** App 挂载启动：新活/网络恢复/连接建立触发重传；仍有活按退避自排下一轮。
@@ -137,6 +174,7 @@ export function startImageOutbox(getItems: () => Item[]): () => void {
 				getItems,
 				new Set(pendingQueue().map((p) => p.id))
 			);
+			await restoreMissingTasks(idx);
 			await flushImageOutbox({ getItems, index: idx, complete, resetFail });
 			// 双区镜像重试搭同一班车（online / 连接建立事件本就是网络恢复
 			// 的信号，file-replica 队列同语义——2026-11-15 阶段 B）
@@ -163,7 +201,7 @@ export function startImageOutbox(getItems: () => Item[]): () => void {
 	// storage，本窗的新活走 image-outbox 的 kick 直调。
 	let crossTimer = 0;
 	const onStorage = (e: StorageEvent) => {
-		if (e.key !== "collector:image-outbox") return;
+		if (!isImageQueueKey(e.key) || e.newValue == null) return;
 		window.clearTimeout(crossTimer);
 		crossTimer = window.setTimeout(() => {
 			crossTimer = 0;

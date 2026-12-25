@@ -8,8 +8,7 @@
 //   blob:/data: 本地形态原样。
 // - data-src = 原始 URL（数据层真相）：点图放大（useImageViewer 委托）、右键
 //   菜单取图都按原始 src 走——中转 IP 地址不外流（card-image 同款注释）。
-// - img-pending: → 虚线占位（「图片待同步」）：收件端渲染 0 高空白不如明说
-//   （发送方上传完成回填 URL 后 live 变图）。
+// - img-pending: 优先使用已回填地址或本地原图，均未找到时才显示待同步占位。
 //
 // ⚠️ 加载零跳动（2026-11-08 collector_33d4316d「移动端看发给我的消息，有时候
 // 抖一下，好像有什么东西在渲染」）：裸 <img> 未加载时高度 0，图片到位瞬间
@@ -29,7 +28,7 @@ import { cachedImgSize, rememberImgSize } from "@/lib/image-size-cache";
 import { relayUrl } from "@/lib/relay";
 import { mirrorFileUrl } from "@/lib/file-mirror";
 import { uploadPercent, useUploadProgress } from "@/lib/upload-progress";
-import { pendingDeadReason } from "@/lib/image-outbox";
+import { isPendingQueued, pendingDeadReason, pendingObjectUrl, wakeImageOutbox } from "@/lib/image-outbox";
 import {
 	autoProbePending,
 	probeSkipReason,
@@ -55,7 +54,9 @@ function displayUrlOf(src: string): string {
  *  不挂 hook：图片本体的 hook 一个不多跑。 */
 export function MdImg(props: { src?: string; alt?: string; title?: string }) {
 	const tr = trCarrierOf(props.src);
-	return tr ? <NoticeTrBlock text={tr.text} pending={tr.pending} /> : <MdImgInner {...props} />;
+	if (tr) return <NoticeTrBlock text={tr.text} pending={tr.pending} />;
+	const key = props.src?.startsWith("img-pending:") ? props.src : undefined;
+	return <MdImgInner key={key} {...props} />;
 }
 
 function MdImgInner({ src, alt, title }: { src?: string; alt?: string; title?: string }) {
@@ -77,36 +78,32 @@ function MdImgInner({ src, alt, title }: { src?: string; alt?: string; title?: s
 	const [healed, setHealed] = useState<string | null>(() =>
 		pid ? lookupBackfill(pid) : null
 	);
-	// 打开即自动探测（2026-12-04 collector_939c70d5「点开的时候，不会试着
-	// 获取一下图片？」）：手动重试是下限——打开详情时对「非本机 marker」先探
-	// 一次，文件已在云端的（发送方回填卡壳/译文快照残留）当场治愈换图，真没
-	// 传完的保持占位等原设备。miss 记忆 + in-flight 去重在 autoProbePending，
-	// 前置同步预判（probeSkipReason）让快速路径不闪「检查云端」态。
+	// 与卡片共用本地原图。临时地址仅用于显示，不能当作已上传的地址回填。
+	// 按 marker 分开实例，切换图片时旧的异步结果不能落到下一张图上。
+	const [local, setLocal] = useState<string | null>();
 	const [autoProbing, setAutoProbing] = useState(false);
 	useEffect(() => {
 		if (!pid || healed) return;
-		if (probeSkipReason(pid)) return;
 		let alive = true;
-		setAutoProbing(true);
-		void autoProbePending(pid)
-			.then((url) => {
-				if (alive && url) setHealed(url);
-			})
-			.finally(() => {
-				if (alive) setAutoProbing(false);
-			});
-		return () => {
-			alive = false;
-		};
+		void pendingObjectUrl(pid).catch(() => null).then(async (url) => {
+			if (!alive) return;
+			setLocal(url);
+			if (url) {
+				if (!isPendingQueued(pid)) wakeImageOutbox();
+				return;
+			}
+			if (probeSkipReason(pid)) return;
+			setAutoProbing(true);
+			const remote = await autoProbePending(pid);
+			if (alive) {
+				if (remote) setHealed(remote);
+				setAutoProbing(false);
+			}
+		});
+		return () => { alive = false; };
 	}, [pid, healed]);
-	const pend = pending && !healed;
-	// 渲染源：pending 但已 healed → 用回填 URL 当普通图；其余原样
-	const effSrc = pending && healed ? healed : src;
-	// 同实例换 marker（live 更新复用 img 节点）：旧映射不跨图——重查归零
-	useEffect(() => {
-		setHealed(pid ? lookupBackfill(pid) : null);
-		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [pid]);
+	const pend = pending && !healed && !local;
+	const effSrc = healed || local || src;
 	// 死链兜底（2026-11-14 collector_5d8e5f4d）：blob: 是本地一次性地址，
 	// 重开/召回必失效（保存物化漏网的存量形态）——渲染成「已失效」占位，
 	// 不进 lightbox（点开放大只会看到裂图报错）
@@ -158,6 +155,9 @@ function MdImgInner({ src, alt, title }: { src?: string; alt?: string; title?: s
 			</div>
 		);
 	}
+	if (pend && local === undefined) {
+		return <span className="img-shimmer my-1.5 block aspect-video max-h-96 w-full rounded-md" />;
+	}
 	if (pend) {
 		// 手动重试（2026-11-19 collector_b49c6573「没传成功一点指示都没有？也
 		// 不支持手动重传？」）：占位块本身即重试入口——本机队列在传/失败 →
@@ -186,7 +186,7 @@ function MdImgInner({ src, alt, title }: { src?: string; alt?: string; title?: s
 				title={t("main.preview.imgRetryTap")}
 				className={cn(
 					"my-1.5 flex h-20 w-full cursor-pointer flex-col items-center justify-center gap-1 rounded-md border border-dashed border-muted-foreground/40 bg-muted/60 text-xs text-muted-foreground transition-colors",
-					"hover:border-muted-foreground/70 hover:bg-muted active:scale-[0.99]"
+					"hover:bg-muted active:scale-[0.99]"
 				)}
 			>
 				{up?.phase === "error" ? (
@@ -244,6 +244,17 @@ function MdImgInner({ src, alt, title }: { src?: string; alt?: string; title?: s
 					: undefined
 			}
 		>
+			{local && upPct != null && (
+				<span className="absolute right-2 bottom-2 z-10 rounded-md bg-black/60 px-2 py-1 text-xs text-white">
+					{t("main.preview.imgUploading", { p: upPct })}
+				</span>
+			)}
+			{local && up?.phase === "error" && (
+				<button type="button" onClick={wakeImageOutbox}
+					className="absolute right-2 bottom-2 z-10 rounded-md bg-black/60 px-2 py-1 text-xs text-white hover:bg-black/80">
+					{t("main.preview.imgPendingLocal")}
+				</button>
+			)}
 			{!failed && (
 				<img
 					// key 随 forceEager 翻转 → 强制重挂（懒加载停摆保险，见上）：
@@ -277,7 +288,7 @@ function MdImgInner({ src, alt, title }: { src?: string; alt?: string; title?: s
 					// = 可点放大暗示（collector_a09eb85b）
 					className={cn(
 						"cursor-zoom-in",
-						"max-h-96 w-auto max-w-full rounded-md border border-border transition-opacity duration-200",
+						"max-h-96 w-auto max-w-full rounded-md border border-border transition-opacity duration-200 motion-reduce:transition-none",
 						loaded || failed
 							? "opacity-100"
 							: "absolute inset-0 h-full w-full object-cover opacity-0"
@@ -292,6 +303,10 @@ function MdImgInner({ src, alt, title }: { src?: string; alt?: string; title?: s
 						setLoaded(true);
 					}}
 					onError={() => {
+						if (local && pid) {
+							setLocal(null);
+							return;
+						}
 						if (!mirrorTried && mirror) {
 							setMirrorTried(true);
 							return;
@@ -321,8 +336,10 @@ export function collapsePendingImages(body: string): string {
 	const one = PENDING_IMG_SRC;
 	const runRe = new RegExp(`(?:${one})(?:\\s*(?:${one}))*`, "g");
 	return body.replace(runRe, (run) => {
-		const n = run.match(new RegExp(one, "g"))?.length ?? 1;
-		return n <= 1 ? run : `![](img-pending-batch:${n})`;
+		// 本机待传的多张图片仍应逐张显示。
+		const ids = [...run.matchAll(/\(img-pending:([^)]+)\)/g)];
+		if (ids.length <= 1 || ids.some(([, id]) => isPendingQueued(id) || lookupBackfill(id))) return run;
+		return `![](img-pending-batch:${ids.length})`;
 	});
 }
 
