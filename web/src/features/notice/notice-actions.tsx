@@ -95,7 +95,7 @@ export function NoticeIdInline({ id, compact = false }: { id: string; compact?: 
       className={cn("outline-hidden inline-flex items-center justify-center rounded transition-colors hover:bg-muted hover:text-foreground",
         compact ? "-my-0.5 h-6 min-w-0 gap-1 px-1 font-mono text-[11px] text-muted-foreground" : "size-5 shrink-0 text-muted-foreground/60")}
     >
-      {compact && <span className="truncate">ID {short}</span>}
+      {compact && <span className="truncate">{short}</span>}
       <Icon className={compact ? "size-3.5 shrink-0" : "size-3"} />
     </button>
   );

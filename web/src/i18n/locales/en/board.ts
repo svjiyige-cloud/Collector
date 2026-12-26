@@ -112,6 +112,7 @@ const en = {
   "notice.nextStep.fallback": "Original session offline. Resume requested ({where})",
   "notice.nextStep.fail": "Dispatch failed: {msg}",
   // Sent state (2026-11-25 collector_a7364f0a optimistic update)
+  "notice.nextStep.submitted": "Submitted",
   "notice.nextStep.sent": "Sent",
   // Direct reply (2026-12-22 collector_f2c39629): notices waiting on the user's
   // decision/reply open the input by default, with reply wording

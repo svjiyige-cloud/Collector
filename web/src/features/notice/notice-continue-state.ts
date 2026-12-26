@@ -1,9 +1,7 @@
 // ─── 通知「下一步指令」已发送状态（2026-11-25 collector_a7364f0a 用户实锤
 //     「点击发送 UI 要立即变化，乐观更新嘛」）───
-// 乐观态与持久态两条：点击当帧本地 markLocal（chip 转「已发送」、输入行
-// 收起），派发**成功**才落 metadata.noticeContinueSent（行级持久，多端/
-// 刷新一致——与 noticeConfirm 同款幂等写）；失败 clearLocal 回滚（草稿由
-// NoticeContinueRow 自己保留）。
+// 点击即收起输入行。直派显示「已提交」，收到派发键后转「已发送」。
+// 只有成功才落 metadata.noticeContinueSent，失败恢复输入行与草稿。
 // 单独成文件而不是塞进 notice-action-writes：那个文件贴着 550 行守卫。
 import { useMemo, useState } from "react";
 import type { Item } from "@/lib/realtime";
@@ -12,7 +10,7 @@ import { queueMetaPatch } from "@/lib/meta-patch";
 import { useHandoffReceipts } from "./handoff-receipts";
 import { handoffReply } from "@/lib/handoff-reply";
 import { ownerHandoff, noticeContinueOf, noticeContinueSentOf, noticeWantsReply, type NoticeItem } from "@/lib/notice";
-import { hasNoticeContinueDraft } from "@/features/notice/notice-continue-draft";
+import { hasNoticeContinueDraft, noticeContinueDraftOf, saveNoticeContinueDraft } from "@/features/notice/notice-continue-draft";
 
 /** 落库已发送留痕（幂等；行级权限不通过时静默——本地乐观态已在）。只提交
  *  本次要置的键，由 lib/meta-patch 按服务端最新行合并写回——不再拿手里的
@@ -23,6 +21,26 @@ export function markNoticeContinueSent(item: NoticeItem): void {
   if (ownerHandoff(item) || blockedWrite([item as Item])) return;
   if (noticeContinueSentOf(item) !== null) return;
   queueMetaPatch(item.id, { set: { noticeContinueSent: Date.now() } });
+}
+
+// 关闭弹窗会卸载卡片。重开时接回同一请求，避免把待确认原文当成新草稿重发。
+// 仅在当前页面持有 Promise，刷新后仍按未确认草稿恢复，不自动重试。
+const dispatches = new Map<string, Promise<boolean>>();
+
+export function submitNoticeDispatch(item: NoticeItem, draft: ReturnType<typeof noticeContinueDraftOf>, send: () => Promise<boolean>) {
+  const pending = dispatches.get(item.id);
+  if (pending) return pending;
+  saveNoticeContinueDraft(item.id, draft.text, draft.execution, true);
+  const request = Promise.resolve().then(send).catch(() => false).then(ok => {
+    if (ok) {
+      const saved = noticeContinueDraftOf(item.id);
+      if (saved.unconfirmed && saved.text === draft.text) saveNoticeContinueDraft(item.id, "");
+      markNoticeContinueSent(item);
+    }
+    return ok;
+  }).finally(() => dispatches.delete(item.id));
+  dispatches.set(item.id, request);
+  return request;
 }
 
 /** 已发送态 hook（NoticeActionRow 用）：stored = 行级持久标记，local = 本
@@ -59,10 +77,11 @@ export function useNoticeContinue(item: NoticeItem, read = false) {
   // 定时任务的周期、停用等操作可与快捷回复并存。只有 confirm 已经提供了答复入口。
   const note = handoff?.note;
   const choices = useMemo(() => reply && note ? handoffReply(note).choices : [], [reply, note]);
+  const [submission, setSubmission] = useState(() => dispatches.get(item.id));
   const [init] = useState(() => {
     const draft = hasNoticeContinueDraft(item.id);
     const auto = reply && !choices.length && !read && !answered;
-    return { open: draft || auto, quiet: auto && !draft };
+    return { open: !submission && (draft || auto), quiet: auto && !draft };
   });
   const [open, setOpen] = useState(init.open);
   const [quiet, setQuiet] = useState(init.quiet);
@@ -73,7 +92,8 @@ export function useNoticeContinue(item: NoticeItem, read = false) {
     chip: {
       ask,
       open,
-      sent: answered && !open,
+      submitted: !!submission,
+      sent: answered && !open && !submission,
       reply,
       onClick: () => {
         setQuiet(false);
@@ -90,11 +110,18 @@ export function useNoticeContinue(item: NoticeItem, read = false) {
       selected: receipt ? choices[receipt.choice]?.label : undefined,
       toggleCustom: () => { setQuiet(false); setOpen(v => !v); },
       quietMount: quiet,
+      submission,
+      onSubmitted: (request: Promise<boolean>) => {
+        setSubmission(request);
+        setOpen(false);
+      },
       onSent: () => {
+        setSubmission(undefined);
         setOpen(false);
         sent.markLocal();
       },
       onFail: () => {
+        setSubmission(undefined);
         sent.clearLocal();
         setOpen(true);
       },

@@ -16,7 +16,7 @@
 //     ——chip 文案「回复」、占位「输入决定或回复…」、发送钮纸飞机；联动
 //     状态（默认摊开/不抢焦点）在 notice-continue-state 的 useNoticeContinue。
 import { useEffect, useRef, useState } from "react";
-import { Check, Loader2, MessageCircleQuestion, Play, Reply, Send } from "lucide-react";
+import { Check, MessageCircleQuestion, Play, Reply, Send } from "lucide-react";
 import { cn } from "@unified-service/ui/lib/utils";
 import { continuationTarget, originalExecution } from "@/lib/agent-execution";
 import { useNoticeInput } from "./notice-input";
@@ -26,7 +26,7 @@ import { isTouch } from "@/lib/platform";
 import { isPrimarySubmit } from "@/lib/primary-submit";
 import { continueFromNotice, followUpFromNotice, routeBySource } from "@/features/notice/notice-action-writes";
 import { noticeContinueDraftOf, saveNoticeContinueDraft } from "@/features/notice/notice-continue-draft";
-import { markNoticeContinueSent } from "@/features/notice/notice-continue-state";
+import { markNoticeContinueSent, submitNoticeDispatch } from "@/features/notice/notice-continue-state";
 import { useHandoffReceipts } from "./handoff-receipts";
 import { ownerHandoff, noticeContinueOf, type NoticeContinue, type NoticeItem } from "@/lib/notice";
 
@@ -44,6 +44,7 @@ export function NoticeContinueChip({
   open,
   ask = false,
   sent = false,
+  submitted = false,
   reply = false,
 }: {
   onClick: () => void;
@@ -53,16 +54,18 @@ export function NoticeContinueChip({
    *  灰态——点击仍可展开继续给下一条指令（下一步指令不是一次性动作，
    *  confirm 那种禁用语义不适用）。 */
   sent?: boolean;
+  submitted?: boolean;
   /** 回复形态（等用户决定/回复的通知）。 */
   reply?: boolean;
 }) {
   const { t } = useT();
-  const label = sent
+  const label = submitted ? t("notice.nextStep.submitted") : sent
     ? t("notice.nextStep.sent")
     : t(reply ? "notice.nextStep.replyChip" : ask ? "notice.nextStep.askChip" : "notice.nextStep.chip");
   return (
     <button
       type="button"
+      disabled={submitted}
       onClick={onClick}
       title={label}
       aria-expanded={open}
@@ -80,7 +83,7 @@ export function NoticeContinueChip({
               : "border-emerald-500/30 text-emerald-600 hover:bg-emerald-500/10 dark:text-emerald-400",
       )}
     >
-      {sent ? (
+      {submitted ? <Send className="size-3" /> : sent ? (
         <Check className="size-3 text-emerald-600 dark:text-emerald-400" />
       ) : reply ? (
         <Reply className="size-3" />
@@ -104,6 +107,8 @@ export function NoticeContinueRow({
   item,
   cont,
   open,
+  submission,
+  onSubmitted,
   onDone,
   onSent,
   onFail,
@@ -114,12 +119,11 @@ export function NoticeContinueRow({
   item: NoticeItem;
   cont: NoticeContinue | null;
   open: boolean;
+  submission?: Promise<boolean>;
+  onSubmitted?: (request: Promise<boolean>) => void;
   /** 派发**成功**后收尾（兼容旧调用方：与 onSent 二选一传）。 */
   onDone?: () => void;
-  /** 乐观发送（2026-11-25 collector_a7364f0a 用户实锤「点击发送 UI 要立即
-   *  变化，乐观更新嘛」）：点击即收起输入行 + chip 转「已发送」，派发在
-   *  后台跑——resume 派发是数秒级（退避重试 2s/6s/15s），旧形态让用户对着
-   *  转圈干等，违反乐观更新纪律。 */
+  /** 定向派发拿到回执后才标记已发送，路由写入沿用乐观反馈。 */
   onSent?: () => void;
   /** 派发失败回滚（重新展开输入行；草稿已保留在本组件 state）。 */
   onFail?: () => void;
@@ -179,37 +183,49 @@ export function NoticeContinueRow({
     }, 220);
     return () => window.clearTimeout(t1);
   }, [open]);
-  // 定向请求只在拿到派发键后标记已发送。窗口关闭或中断仍能找到原文。
+  // 定向派发的收起与回执分开。重开通知时也能接收原请求的结果。
+  useEffect(() => {
+    if (!submission) return;
+    let active = true;
+    const settle = (ok: boolean) => {
+      if (!active) return;
+      if (ok) {
+        setDraft(noticeContinueDraftOf(item.id));
+        (onSent ?? onDone)?.();
+      } else {
+        setDraft(prev => ({ ...prev, unconfirmed: true }));
+        onFail?.();
+      }
+    };
+    submission.then(settle, () => settle(false));
+    return () => { active = false; };
+  }, [submission, item.id, onSent, onDone, onFail]);
+
   const submit = (choice?: string) => {
-    if (busy || (choice && sent)) return;
+    if (busy || submission || (choice && sent)) return;
     const text = choice || next.trim();
     if (!text) return;
+    const send = () => cont
+      ? continueFromNotice(item, text, cont, undefined, { execution, reply })
+      : followUpFromNotice(item, text, undefined, { execution, reply });
+    if (cont && !routeBySource(cont) && !choice && !event && onSubmitted) {
+      onSubmitted(submitNoticeDispatch(item, draft, send));
+      return;
+    }
     const track = event && receipts && !sent;
     if (track && !receipts.begin(event.key, choices.findIndex(c => c.label === choice))) return;
     setBusy(true);
-    const direct = !!cont && !routeBySource(cont) && !choice && !event;
-    if (direct) {
-      saveNoticeContinueDraft(item.id, draft.text, execution, true);
-    } else {
-      if (!choice) updateDraft({ text: "", execution: undefined, unconfirmed: false });
-      (onSent ?? onDone)?.();
-    }
+    if (!choice) updateDraft({ text: "", execution: undefined, unconfirmed: false });
+    onSent?.();
     void (async () => {
-      const ok = cont
-        ? await continueFromNotice(item, text, cont, undefined, { execution, reply })
-        : await followUpFromNotice(item, text, undefined, { execution, reply });
+      const ok = await send();
       if (track) receipts.finish(event.key, ok);
       setBusy(false);
       if (ok) {
-        if (direct) {
-          const saved = noticeContinueDraftOf(item.id);
-          if (saved.unconfirmed && saved.text === draft.text) updateDraft({ text: "", execution: undefined, unconfirmed: false });
-          (onSent ?? onDone)?.();
-        }
         markNoticeContinueSent(item);
+        onDone?.();
       } else {
-        if (direct) setDraft({ ...draft, unconfirmed: true });
-        else if (!choice) updateDraft(draft);
+        if (!choice) updateDraft(draft);
         onFail?.();
       }
     })();
@@ -251,7 +267,7 @@ export function NoticeContinueRow({
           {!choices.length && open && <div className="notice-route">{route}</div>}
           {draft.unconfirmed && !busy && <p role="status" className="px-1.5 py-1 text-xs text-amber-700 dark:text-amber-400">{t("notice.nextStep.noReceipt")}</p>}
           <textarea
-            readOnly={busy}
+            readOnly={busy || !!submission}
             aria-label={t(reply ? "notice.nextStep.replyChip" : "notice.nextStep.chip")}
             ref={ref}
             rows={3}
@@ -277,13 +293,13 @@ export function NoticeContinueRow({
             {open && <fieldset disabled={busy} className="contents"><ExecutionOverride origin={origin} value={execution ?? origin} onChange={(execution) => updateDraft({ ...draft, execution })} /></fieldset>}
             <button
               type="button"
-              disabled={!next.trim() || busy}
+              disabled={!next.trim() || busy || !!submission}
               onClick={() => void submit()}
               title={t(reply ? "notice.nextStep.replySend" : "notice.nextStep.go")}
               aria-label={t(reply ? "notice.nextStep.replySend" : "notice.nextStep.go")}
               className="outline-hidden ml-auto flex size-8 shrink-0 items-center justify-center rounded-full bg-emerald-500 text-white transition-colors hover:bg-emerald-600 disabled:bg-muted disabled:text-muted-foreground/60"
             >
-              {busy ? <Loader2 className="size-4 animate-spin" /> : reply ? <Send className="size-4" /> : <Play className="size-4" />}
+              {reply ? <Send className="size-4" /> : <Play className="size-4" />}
             </button>
           </div>
         </div>

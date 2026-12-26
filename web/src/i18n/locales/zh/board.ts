@@ -132,6 +132,7 @@ const board: Dict = {
   "notice.nextStep.fallback": "原会话暂时离线，已提交续接请求（{where}）",
   "notice.nextStep.fail": "派发失败：{msg}",
   // 已发送灰态（2026-11-25 collector_a7364f0a 乐观更新）：点击当帧 chip 即转此态
+  "notice.nextStep.submitted": "已提交",
   "notice.nextStep.sent": "已发送",
   // 直接回复（2026-12-22 collector_f2c39629「像这种需要决策的反馈，为什么不
   // 直接在 collector 那边提供输入入口呢？方便我直接回复啊」）：等用户决定/
