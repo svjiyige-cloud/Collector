@@ -148,6 +148,7 @@ const board: Dict = {
   "notice.nextStep.replyWith": "回复「{label}」",
   "notice.nextStep.collapse": "收起输入框",
   "notice.nextStep.custom": "自定义回复",
+  "notice.nextStep.noReceipt": "未确认送达。请在设备上线后核对会话，若未收到，可用下方原文重发。",
   "notice.nextStep.unconfirmed": "未能确认原会话已收到消息，请先核对再重试。",
   "notice.nextStep.replyFresh": "已将回复发送到新的 {agent} 会话（{where}）",
   "notice.q.hint": "追加指令…",

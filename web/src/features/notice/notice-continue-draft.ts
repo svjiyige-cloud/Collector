@@ -23,6 +23,7 @@ interface DraftRow {
   agentExecution?: AgentExecution;
   /** 最近写入时间（LRU 依据）。 */
   at: number;
+  unconfirmed?: boolean;
 }
 
 function readAll(): Record<string, DraftRow> {
@@ -43,17 +44,18 @@ export function noticeContinueDraftOf(itemId: string) {
   return {
     text: typeof row?.text === "string" ? row.text : "",
     execution,
+    unconfirmed: row?.unconfirmed === true,
   };
 }
 
 /** 写/清草稿（text 为空 = 摘除该条）。 */
-export function saveNoticeContinueDraft(itemId: string, text: string, agentExecution?: AgentExecution): void {
+export function saveNoticeContinueDraft(itemId: string, text: string, agentExecution?: AgentExecution, unconfirmed = false): void {
   const map = readAll();
   if (!text) {
     if (!(itemId in map)) return;
     delete map[itemId];
   } else {
-    map[itemId] = { text, agentExecution, at: Date.now() };
+    map[itemId] = { text, agentExecution, unconfirmed, at: Date.now() };
   }
   try {
     const keys = Object.keys(map);

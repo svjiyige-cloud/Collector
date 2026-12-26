@@ -33,7 +33,7 @@ import { logDiag } from "@/lib/diag";
 import { routeRemoteCwd } from "@/lib/route-mark";
 import { DEFAULT_EXECUTION, continuationTarget, originalExecution, type AgentExecution } from "@/lib/agent-execution";
 import { resumeDeviceOf } from "@/lib/review-continue";
-import { TRANSIENT_DISPATCH_FAIL, dispatchWhereText, postAgentDispatch, postAgentDispatchWithRetry } from "@/lib/agent-dispatch";
+import { TRANSIENT_DISPATCH_FAIL, dispatchWhereText, postAgentDispatch } from "@/lib/agent-dispatch";
 import {
   ownerHandoff,
   buildCycleRecurring,
@@ -208,7 +208,7 @@ export function routeBySource(cont: NoticeContinue) {
 }
 
 /** 「下一步指令」提交（NoticeContinueRow / 选中文本浮框 NoticeQuotePop 调
- *  用）：resume 派回原会话，失败回落新会话——「继续」永远能把指令送出去。
+ *  用）：优先派回原会话。明确无法续接才开新会话，结果未知则退回草稿。
  *  返回是否成功（成功后 UI 收起输入行）。quote = 通知正文里选中的引用片段
  *  （可选，进任务书引用段）。 */
 export async function continueFromNotice(
@@ -228,19 +228,24 @@ export async function continueFromNotice(
   const reply = !!opts?.reply;
   const brief = noticeContinueBrief(item, text, cont, !!sid, quote, reply);
   const dispatch = { ...args, cwd };
-  let queueResume = false;
+  // waiting-mac 没有可查询的派发键，到期也没有失败回调。定向派发，
+  // 无回执时保留草稿，避免在结果未知时自动重投。
+  const confirmed = (r: Awaited<ReturnType<typeof postAgentDispatch>>) => {
+    if (r.key && !r.queued && r.where !== "waiting-mac") return true;
+    if (!opts?.silent) toast.warning(tCurrent("notice.nextStep.noReceipt"));
+    return false;
+  };
   if (sid) {
-    // 瞬态重试（2026-11-22 collector_a3cf0680：隧道重连窗口只有 2s 一次重试
-    // 仍会判离线落云端——改走退避 2s/6s/15s，覆盖自愈窗口）
     try {
-      const r = await (ownerHandoff(item) ? postAgentDispatch : postAgentDispatchWithRetry)({
+      const r = await postAgentDispatch({
         ...dispatch,
         text: brief,
         resume: sid,
         device: resumeDeviceOf(cont.where),
       });
-      if (r.resumeDropped || r.queued) {
-        if (!opts?.silent) toast.warning(tCurrent(r.queued ? "notice.nextStep.fallback" : "notice.nextStep.fresh", { where: dispatchWhereText(r) }));
+      if (!confirmed(r)) return false;
+      if (r.resumeDropped) {
+        if (!opts?.silent) toast.warning(tCurrent("notice.nextStep.fresh", { where: dispatchWhereText(r) }));
         return true;
       }
       logDiag("notice-continue", `通知续做已派回原会话 ${item.id} → ${cont.project}（${cont.where} · sid ${sid.slice(0, 8)} · 落点 ${r.where || "?"}${quote?.trim() ? " · 带引用" : ""}）`);
@@ -249,12 +254,11 @@ export async function continueFromNotice(
       return true;
     } catch (e) {
       const msg = e instanceof Error ? e.message : "?";
-      if (ownerHandoff(item)) {
+      if (ownerHandoff(item) || TRANSIENT_DISPATCH_FAIL.test(msg) || !/会话不存在|session not found|切换模型/i.test(msg)) {
         if (!opts?.silent) toast.error(tCurrent("notice.nextStep.unconfirmed"));
         return false;
       }
-      queueResume = !opts?.execution && TRANSIENT_DISPATCH_FAIL.test(msg);
-      logDiag("notice-continue", `原会话续派失败，改用自动派发 ${item.id}：${msg}`, "warn");
+      logDiag("notice-continue", `原会话无法续接，定向新开会话 ${item.id}：${msg}`, "warn");
     }
   } else if (canResume && cont.key && ownerHandoff(item)) {
     if (!opts?.silent) toast.error(tCurrent("notice.nextStep.unconfirmed"));
@@ -267,20 +271,19 @@ export async function continueFromNotice(
     );
   }
   try {
-    // 离线排队保留原会话。原会话拒绝切换模型时，带相同模型和通知背景新开。
     const r = await postAgentDispatch({
       ...dispatch,
-      text: sid && !queueResume ? noticeContinueBrief(item, text, cont, false, quote, reply) : brief,
-      ...(sid && queueResume && { resume: sid }),
+      device: args.device ?? resumeDeviceOf(cont.where),
+      text: sid ? noticeContinueBrief(item, text, cont, false, quote, reply) : brief,
     });
-    logDiag("notice-continue", `通知续做已派发（${queueResume ? "保留原会话" : "新会话"}） ${item.id} → ${cont.project}（落点 ${r.where || "?"}）`);
+    if (!confirmed(r)) return false;
+    logDiag("notice-continue", `通知续做已派发（新会话） ${item.id} → ${cont.project}（落点 ${r.where}）`);
     if (!opts?.silent) {
       const where = dispatchWhereText(r);
       const agent = args.execution.agent === "codex" ? "Codex" : "Claude Code";
-      if (queueResume) toast.warning(tCurrent("notice.nextStep.fallback", { where }));
       // 回复形态开新会话是常态（脚本类通知只有项目路标，本就没有原会话）——
       // 成功提示说「回复已送达」，不套「原会话不可寻」的告警口吻
-      else if (reply) toast.success(tCurrent("notice.nextStep.replyFresh", { where, agent }));
+      if (reply) toast.success(tCurrent("notice.nextStep.replyFresh", { where, agent }));
       else if (opts?.execution || !canResume || sid) toast.success(tCurrent("notice.nextStep.configuredFresh", { where, agent }));
       else toast.warning(tCurrent("notice.nextStep.fresh", { where }));
     }

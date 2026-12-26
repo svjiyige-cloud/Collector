@@ -126,6 +126,7 @@ const en = {
   "notice.nextStep.replyWith": "Reply “{label}”",
   "notice.nextStep.collapse": "Hide composer",
   "notice.nextStep.custom": "Custom reply",
+  "notice.nextStep.noReceipt": "Delivery unconfirmed. Check the session when the device is online. Resend only if the message is missing.",
   "notice.nextStep.unconfirmed": "Delivery to the original session is unconfirmed. Check before retrying.",
   "notice.nextStep.replyFresh": "Reply sent to a new {agent} session ({where})",
   "notice.q.hint": "Add instruction…",

@@ -149,7 +149,7 @@ export function NoticeContinueRow({
       ? t("notice.nextStep.viaOrigin", { project: cont.project })
       : t("notice.nextStep.viaProject", { project: cont.project });
   const updateDraft = (value: typeof draft) => {
-    setDraft(value);
+    setDraft({ ...value, unconfirmed: false });
     saveNoticeContinueDraft(item.id, value.text, value.execution);
   };
   const [busy, setBusy] = useState(false);
@@ -179,8 +179,7 @@ export function NoticeContinueRow({
     }, 220);
     return () => window.clearTimeout(t1);
   }, [open]);
-  // 乐观提交：点击当帧清空 + 收起 + 标记已发送（宿主 onSent），派发后台跑；
-  // 失败回滚草稿并重新展开（onFail），错误 toast 由 writes 侧发（含失败原因）。
+  // 定向请求只在拿到派发键后标记已发送。窗口关闭或中断仍能找到原文。
   const submit = (choice?: string) => {
     if (busy || (choice && sent)) return;
     const text = choice || next.trim();
@@ -188,8 +187,13 @@ export function NoticeContinueRow({
     const track = event && receipts && !sent;
     if (track && !receipts.begin(event.key, choices.findIndex(c => c.label === choice))) return;
     setBusy(true);
-    if (!choice) updateDraft({ text: "", execution: undefined });
-    (onSent ?? onDone)?.();
+    const direct = !!cont && !routeBySource(cont) && !choice && !event;
+    if (direct) {
+      saveNoticeContinueDraft(item.id, draft.text, execution, true);
+    } else {
+      if (!choice) updateDraft({ text: "", execution: undefined, unconfirmed: false });
+      (onSent ?? onDone)?.();
+    }
     void (async () => {
       const ok = cont
         ? await continueFromNotice(item, text, cont, undefined, { execution, reply })
@@ -197,9 +201,15 @@ export function NoticeContinueRow({
       if (track) receipts.finish(event.key, ok);
       setBusy(false);
       if (ok) {
+        if (direct) {
+          const saved = noticeContinueDraftOf(item.id);
+          if (saved.unconfirmed && saved.text === draft.text) updateDraft({ text: "", execution: undefined, unconfirmed: false });
+          (onSent ?? onDone)?.();
+        }
         markNoticeContinueSent(item);
       } else {
-        if (!choice) updateDraft(draft);
+        if (direct) setDraft({ ...draft, unconfirmed: true });
+        else if (!choice) updateDraft(draft);
         onFail?.();
       }
     })();
@@ -239,7 +249,9 @@ export function NoticeContinueRow({
           className="notice-composer @container rounded-xl bg-muted/60 p-1.5 transition-colors focus-within:bg-muted"
         >
           {!choices.length && open && <div className="notice-route">{route}</div>}
+          {draft.unconfirmed && !busy && <p role="status" className="px-1.5 py-1 text-xs text-amber-700 dark:text-amber-400">{t("notice.nextStep.noReceipt")}</p>}
           <textarea
+            readOnly={busy}
             aria-label={t(reply ? "notice.nextStep.replyChip" : "notice.nextStep.chip")}
             ref={ref}
             rows={3}
@@ -262,7 +274,7 @@ export function NoticeContinueRow({
             className="notice-input w-full bg-transparent px-1.5 text-sm outline-none"
           />
           <div className="flex items-center justify-between gap-1">
-            {open && <ExecutionOverride origin={origin} value={execution ?? origin} onChange={(execution) => updateDraft({ ...draft, execution })} />}
+            {open && <fieldset disabled={busy} className="contents"><ExecutionOverride origin={origin} value={execution ?? origin} onChange={(execution) => updateDraft({ ...draft, execution })} /></fieldset>}
             <button
               type="button"
               disabled={!next.trim() || busy}
