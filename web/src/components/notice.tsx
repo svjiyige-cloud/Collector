@@ -1163,9 +1163,7 @@ function NoticePanel({items, single, setSingle}: {
               <span className={cn("text-[11px] font-medium tracking-wider", tone.text)}>
                 {noticeKindLabel(n.kind, t)}
               </span>
-              {/* 通知 id 显示 + 一键复制（2026-11-06 collector_752af424「每个
-                  通知都要有一个 id，能随时复制」）——mono 小字不抢级别色标头 */}
-              <NoticeIdInline id={it.id} />
+              <NoticeIdInline id={it.id} iconOnly />
               <span className="ml-auto shrink-0 text-[11px] text-muted-foreground">
                 <RelativeTime ms={it.createdAt} locale={locale} />
               </span>
@@ -1254,8 +1252,7 @@ function NoticePanel({items, single, setSingle}: {
               <span>
                 {urgent ? <><b className="handoff-level">{t("notice.level.urgent")}</b>{subject?.ref} </> : noticeKindLabel(n.kind, t)} · {formatDate(live.createdAt, locale)}
               </span>
-              {/* 通知 id 显示 + 一键复制（2026-11-06，与通知中心卡同款） */}
-              <NoticeIdInline id={live.id} />
+              <NoticeIdInline id={live.id} iconOnly />
             </span>
           ) : undefined
         }
