@@ -1163,7 +1163,7 @@ function NoticePanel({items, single, setSingle}: {
               <span className={cn("text-[11px] font-medium tracking-wider", tone.text)}>
                 {noticeKindLabel(n.kind, t)}
               </span>
-              <NoticeIdInline id={it.id} iconOnly />
+              <NoticeIdInline id={it.id} compact />
               <span className="ml-auto shrink-0 text-[11px] text-muted-foreground">
                 <RelativeTime ms={it.createdAt} locale={locale} />
               </span>
@@ -1252,7 +1252,7 @@ function NoticePanel({items, single, setSingle}: {
               <span>
                 {urgent ? <><b className="handoff-level">{t("notice.level.urgent")}</b>{subject?.ref} </> : noticeKindLabel(n.kind, t)} · {formatDate(live.createdAt, locale)}
               </span>
-              <NoticeIdInline id={live.id} iconOnly />
+              <NoticeIdInline id={live.id} compact />
             </span>
           ) : undefined
         }

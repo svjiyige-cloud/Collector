@@ -10,7 +10,6 @@
 //     周期输入（数字 + 小时/天/周单位）——不弹第二层 Dialog（弹窗单显纪律，
 //     RemindDueHost 单壳两级的「壳内解决」同源：输入行就在通知卡里，任何
 //     挂载位都自包含，不需要宿主壳配合切视图）；
-//   - NoticeIdInline：通知只显示复制按钮，待阅和分享保留编号；
 //   - 执行器（applyScheduleCycle / stopSchedule / applyDispatchCloud）与目标
 //     定点订阅（useNoticeTargets）拆在 notice-action-writes.ts（文件行数守卫
 //     550 触顶拆分）——kind 执行语义注释在那边。
@@ -73,7 +72,7 @@ export function actionLabelOf(a: NoticeAction, t: (k: string) => string): string
 }
 
 /** 始终复制完整编号，成功后用勾号反馈 1.2 秒。 */
-export function NoticeIdInline({ id, iconOnly = false }: { id: string; iconOnly?: boolean }) {
+export function NoticeIdInline({ id, compact = false }: { id: string; compact?: boolean }) {
   const { t } = useT();
   const [copied, setCopied] = useState(false);
   const copy = async () => {
@@ -87,21 +86,22 @@ export function NoticeIdInline({ id, iconOnly = false }: { id: string; iconOnly?
     }
   };
   const Icon = copied ? Check : Copy;
+  const value = displayItemId(id);
+  const short = value.length > 9 ? `${value.slice(0, 4)}…${value.slice(-4)}` : value;
   const button = (
-    <button
-      type="button"
-      onClick={() => void copy()}
-      title={t("notice.copyId")}
+    <button type="button" onClick={() => void copy()}
+      title={compact ? `${t("notice.copyId")} · ${value}` : t("notice.copyId")}
       aria-label={t("notice.copyId")}
-      className={cn("outline-hidden inline-flex shrink-0 items-center justify-center rounded transition-colors hover:bg-muted hover:text-foreground",
-        iconOnly ? "-my-0.5 size-6 text-muted-foreground" : "size-5 text-muted-foreground/60")}
+      className={cn("outline-hidden inline-flex items-center justify-center rounded transition-colors hover:bg-muted hover:text-foreground",
+        compact ? "-my-0.5 h-6 min-w-0 gap-1 px-1 font-mono text-[11px] text-muted-foreground" : "size-5 shrink-0 text-muted-foreground/60")}
     >
-      <Icon className={iconOnly ? "size-3.5" : "size-3"} />
+      {compact && <span className="truncate">ID {short}</span>}
+      <Icon className={compact ? "size-3.5 shrink-0" : "size-3"} />
     </button>
   );
-  return iconOnly ? button : (
+  return compact ? button : (
     <span className="inline-flex min-w-0 max-w-full items-center gap-0.5 align-baseline">
-      <span className="truncate font-mono text-[11px] leading-none text-muted-foreground/70">{displayItemId(id)}</span>
+      <span className="truncate font-mono text-[11px] leading-none text-muted-foreground/70">{value}</span>
       {button}
     </span>
   );
