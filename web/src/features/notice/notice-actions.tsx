@@ -88,7 +88,7 @@ export function NoticeIdInline({ id }: { id: string }) {
     }
   };
   return (
-    <span className="inline-flex max-w-full items-center gap-0.5 align-baseline">
+    <span className="inline-flex min-w-0 max-w-full items-center gap-0.5 align-baseline">
       <span className="truncate font-mono text-[11px] leading-none text-muted-foreground/70">
         {displayItemId(id)}
       </span>

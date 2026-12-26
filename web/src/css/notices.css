@@ -107,7 +107,7 @@
 }
 .notice-item[data-selected] { border-color: var(--primary); }
 .notice-item[data-read] { background: transparent; }
-.notice-meta { display: flex; align-items: center; gap: 6px; color: var(--muted-foreground); }
+.notice-meta { display: flex; align-items: center; gap: 6px; white-space: nowrap; color: var(--muted-foreground); }
 .notice-meta > span { font-size: 12px; }
 .notice-title { margin-top: 9px; font-size: 16px; font-weight: 600; line-height: 1.5; }
 .notice-report { overflow-wrap: anywhere; }
