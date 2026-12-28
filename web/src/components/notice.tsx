@@ -288,7 +288,6 @@ export function NoticeCenterHost({ items: rawItems }: { items: Item[] }) {
 function NoticePanel({items, single, setSingle}: {
   items: Item[]; single: Item | null; setSingle: (item: Item | null) => void;
 }) {
-  const [confirmUrgent, setConfirmUrgent] = useState("");
   const { locale, t } = useT();
   const { seenSet, effReadBefore, markSeen, advanceReadBefore } = useNoticeReadWriter(items);
   // 未读列表（lib/notice 的 openNotices 单点：跳过已读（seen 例外集 ∪
@@ -856,7 +855,7 @@ function NoticePanel({items, single, setSingle}: {
   };
 
   /** 关闭单条直达弹窗：只关不标已读；确认走卡片的「知道了」（onAck）。 */
-  const closeSingle = () => { setConfirmUrgent(""); setSingle(null); };
+  const closeSingle = () => setSingle(null);
 
   // 单通知正文容器 + 续做留痕（2026-11-23 collector_1bc72435 选中文本追加
   // 指令）：正文里拖选一段 → 选区旁浮出指令输入框（NoticeQuotePop），提交
@@ -935,7 +934,6 @@ function NoticePanel({items, single, setSingle}: {
    *  单条直达一致，dG2cIil4 边界不再分）。 */
   const openSingle = (item: Item) => {
     setOpenList(null); // 与通知中心互斥
-    setConfirmUrgent("");
     setSingle(item);
   };
 
@@ -1265,12 +1263,11 @@ function NoticePanel({items, single, setSingle}: {
           <>
             <Button variant="ghost" onClick={closeSingle}>{t("notice.later")}</Button>
             <Button variant="ghost" onClick={() => {
-              if (confirmUrgent !== urgent.key) return setConfirmUrgent(urgent.key);
               const group = items.filter(it => it.ownerUid === myUid() && !it.shareToUid && !("projectId" in it && it.projectId) &&
                 noticeOf(it)?.level === "urgent" && ownerHandoff(it)?.key === urgent.key);
               if (group.length) resolveItems(group);
               closeSingle();
-            }}>{confirmUrgent === urgent.key ? t("notice.confirmResolved") : t("notice.resolve")}</Button>
+            }}>{t("notice.resolve")}</Button>
           </>
         ) : (
           <>

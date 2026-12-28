@@ -20,7 +20,6 @@ export default {
   "notice.level.info": "提示",
   "notice.levelCount": "{level}：{n} 条未读",
   "notice.later": "稍后处理",
-  "notice.confirmResolved": "确认已处理完成",
   "notice.resolve": "标记已处理",
   "notice.unread": "{n} 条未读",
   "notice.viewNew": "点击查看新通知",

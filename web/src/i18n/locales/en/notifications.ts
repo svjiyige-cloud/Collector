@@ -20,7 +20,6 @@ export default {
   "notice.level.info": "Info",
   "notice.levelCount": "{level} · {n} unread",
   "notice.later": "Later",
-  "notice.confirmResolved": "Confirm resolution",
   "notice.resolve": "Mark as resolved",
   "notice.unread": "{n} unread",
   "notice.viewNew": "View new notifications",
