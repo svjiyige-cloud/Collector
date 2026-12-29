@@ -288,21 +288,24 @@ export function patchSnapshotMeta(id: string, meta: Record<string, unknown>) {
  *  字段以快照行为准（跨端编辑竞态时本端快照的 body 更新鲜），只吸收
  *  resolved/resolvedAt/metadata。 */
 export function upsertSnapshotResolved(
-  row: { id: string; resolved?: boolean | null; resolvedAt?: number | null },
+  row: Pick<Item, "id"> & Partial<Item>,
   meta: Record<string, unknown>
 ) {
   if (sessionScopeSwitched()) return;
   const base = idbItems && idbItems.length > 0 ? idbItems : readSnapshot();
   const old = base.find((i) => i.id === row.id);
-  if (old) {
-    upsertIntoSnapshot({
-      ...old,
-      resolved: true,
-      resolvedAt: row.resolvedAt ?? old.resolvedAt ?? null,
-      metadata: meta,
-    });
-  }
-  // 行不在快照（窗口外老条目）：不插半行——staleResolvedRow/形态对齐负责其余入口
+  // 快照窗口外也要把手中的完整行交给当前视图，不能凭投影造半行。
+  const source = old ?? (typeof row.body === "string" && typeof row.title === "string" ? row as Item : null);
+  if (!source) return;
+  upsertIntoSnapshot({
+    ...source,
+    resolved: true,
+    resolvedAt: row.resolvedAt ?? source.resolvedAt ?? null,
+    updated_at: row.updated_at ?? source.updated_at,
+    claimed: false,
+    inProgress: false,
+    metadata: meta,
+  });
 }
 
 // ── 写路径（双层）：SDK writeThroughCache 组合入口（2026-11-05 迁移，自建

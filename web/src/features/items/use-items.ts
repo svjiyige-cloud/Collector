@@ -7,7 +7,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { db, type Item } from "@/lib/realtime";
 import { logDiag } from "@/lib/diag";
-import { alignResolvedShape, alignReviewPending, liveActiveIdSet, staleResolvedRow } from "@/lib/review-align";
+import { alignResolvedShape, alignReviewPending, mergeItemWindows, type ResolvedProjRow } from "@/lib/review-align";
 import { INDEX_QUERY } from "@/features/items/use-resolved-index";
 import {
   debounceWriteSnapshot,
@@ -321,77 +321,20 @@ export function useItems(opts?: {
   // 已解决权威 id 集（INDEX_QUERY 全量投影；声明提前到 all 之前——垫场剔除
   // 与下方待阅态对齐 effect 共用同一条订阅，同键引用计数零新增订阅）。
   const rIdx = db.useQuery(INDEX_QUERY);
-  // ── 「已完成旧副本不进活跃池」即时兜底（2026-12-07 collector_d431e38c
-  //    第三次报「标记为已完成后又进了进行中」）──：跨端（MCP agent / 别端
-  //    App）resolve 时本端 #1（where resolved:false）只收 removed，快照里的
-  //    旧形态行（resolved:false + metadata.claimedBy）会继续作为陈旧基底供给
-  //    all——claimedOf 不查 resolved，旧副本就挂在进行中列/收集箱，而同 id
-  //    的权威行在待阅（#3 窗口）里，呈「标记完成 → 又进进行中」。快照形态
-  //    收敛（下方对齐 effect）受写队列 blocked 暂缓与帧滞后影响，等不及；
-  //    视图层先即时兜底：投影已证明该 id 在服务端是 resolved，本端绝不再以
-  //    未解决形态渲染它。
-  //    剔除条件还要求「#1 行集里没有该 id」——本端 reopen 的乐观行会留在 #1
-  //    （乐观 merge 不按 where 移除），此时投影可能仍是旧帧，不能把刚 reopen
-  //    的条目藏掉；跨端 resolve 时 #1 已 removed，恰好命中剔除。
-  //    只吃权威帧（fromCache 帧是旧窗口，reopen 后可能仍记 resolved）。
-  const resolvedProjIds = useMemo(() => {
-    if (rIdx.data == null || rIdx.fromCache) return null;
-    const rows =
-      (rIdx.data as { items?: { id?: unknown; archived?: unknown }[] }).items ?? [];
-    const s = new Set<string>();
-    for (const r of rows) if (r && typeof r.id === "string") s.add(r.id);
-    return s;
-    // rIdx.data 帧内字段引用随订阅帧变化
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rIdx.data, rIdx.fromCache]);
+  const indexRows = rIdx.fromCache ? undefined :
+    (rIdx.data as { items?: ResolvedProjRow[] } | null)?.items;
+  const resolvedPage = resolvedOn && !r3.fromCache ? live3s : undefined;
   const all = useMemo(() => {
-    // 墓碑行不进渲染池（2026-10-28 collector_439efb02 桥垫场幽灵根治）：
-    // Android 桥的 live 数据来自 rtstore 持久缓存，断连/僵尸连接期间垫场
-    // 里的已删行（跨端删的——云端墓碑）会反复上屏（「工作」分类回魂的
-    // 显示面）——数据出口统一滤，live 权威帧本就不含已删行，垫场同口径
     const dead = tombstones();
-    // 快照旧形态行剔除（见上方 resolvedProjIds 注释）：投影证明已 resolved、
-    // 且 #1 已无该 id（跨端 resolve 的 removed；本端 reopen 乐观行仍在 #1，
-    // 不剔）——旧副本不再供给进行中列/收集箱。
-    // ⚠️ 只算「仍以未解决形态存活的真行」（2026-12-08 collector_6453e22f 实锤
-    // 「待阅点已完成→旧副本进收集箱」）：桥接 #1（rtstore 持久缓存）对跨端
-    // resolve 是**就地转 resolved:true 而不按 where 移除**——转形态行不是
-    // 「本端 reopen 乐观行」的保护对象；旧口径整集计入把它误当保护，剔除在
-    // 桥接端（桌面/Android）恒不触发，快照旧副本（resolved:false）畅通过
-    // 瀑布流出口的 !resolved 放行（对齐根修受写队列 blocked 暂缓时同样缺席
-    // ——patchSnapshotMeta 只 merge metadata 不动 resolved，markReviewed 后
-    // 快照行仍 resolved:false）。转形态行（resolved:true）不计入后：快照旧
-    // 副本被剔、live 转形态行经 byId 覆盖供给已完成分组——两全。reopen 乐观
-    // 行（resolved:false in #1）照常计入，守门语义不变。
-    // ⚠️ 只认 body 为 string 的真行（2026-12-09 collector_f586df4f 第五次
-    // 复发实锤污染链）：applyLocalPatch 对「任何行集都没有」的 update 会
-    // append 半行（metadata-only → 无 body）进 #1——半行被整集计入 = 守门
-    // 恒失效，见 review-align.liveActiveIdSet 头注释。
-    const liveActiveIds = liveActiveIdSet(live1s ?? []);
-    const snapRows = snapBase().filter(
-      (i) => !i.resolved && !staleResolvedRow(i.id, resolvedProjIds, liveActiveIds)
+    const rows = mergeItemWindows(
+      snapBase(), ready ? live1s : undefined, ready ? live2s : undefined,
+      resolvedPage, indexRows,
     );
-    // 空基线不能顶掉本地快照（2026-10-27 collector_44373477「一进来先是
-    // 空白」）：SDK 在 init 未到的 1.5s 窗后种一条**空基线**（fromCache=true,
-    // items: []），若此时无条件切到 live，本地明明有数据界面却空了——弱网/
-    // 换号后首帧白的根因之一（另一条是早间的切号清场，已改隔离）。非权威帧
-    // + live 空行集 + 快照有货 → 继续垫快照；权威 init（fromCache=false）到达
-    // 立即整块接管，服务端真删空的场景由权威帧体现。
-    const liveEmpty = (live1s?.length ?? 0) === 0 && (live2s?.length ?? 0) === 0;
-    if (!ready || (fromCache && liveEmpty && snapRows.length > 0)) return snapRows;
-    const byId = new Map<string, Item>();
-    // #1 窗口化后的池分层（2026-11-23）：快照全量行做**陈旧基底**（窗口外
-    // 老行、归档行、计数/分类浏览的近似供给），live 窗口行做**新鲜层**同 id
-    // 覆盖——「all 全集」语义不因 #1 瘦身回退（搜索态 #1 全量窗 = 整池新鲜）。
-    // 快照由写路径防抖落盘持续自新（窗口内行写后回流快照）。
-    for (const i of snapRows) byId.set(i.id, i);
-    for (const i of [...(live1s ?? []), ...(live2s ?? [])])
-      if (!dead.has(i.id)) byId.set(i.id, i);
-    return sorted([...byId.values()]);
-    // live1s/live2s 是 data 内字段，引用随订阅帧变化；tombV = 墓碑版本（删除
-    // 的本地乐观跨窗/无落点场景也要立即重算，见上 tombV 声明处注释）
+    return sorted(rows.filter((i) => !dead.has(i.id)));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, fromCache, live1s, live2s, snapshot, draftV, tombV, resolvedProjIds]);
+  }, [ready, live1s, live2s, snapshot, draftV, tombV, resolvedPage, indexRows]);
+  // 已确认重开时，旧的已完成分页也不能反向写回快照。
+  const openIds = useMemo(() => new Set(all.filter((i) => !i.resolved).map((i) => i.id)), [all]);
   const home = all.filter((i) => !i.archived);
   // ── 本端 resolve 哨兵（2026-10-28 新账户死锁根治）──
   // 死锁链：新账户唯一条目 resolve → #1 removed（待处理空）→ resolved 池=0
@@ -417,11 +360,10 @@ export function useItems(opts?: {
     // 条目直到 reload）；写入层由防抖快照的 all 覆盖序自愈，state 层就地摘。
     // ⚠️ 只对 !resolved 的 #1 行摘（乐观 resolve 行以 resolved:true 在 #1，
     // 不能摘——那是本哨兵刚种下的）
-    const liveOpenIds = new Set(all.filter((i) => !i.resolved).map((i) => i.id));
     setSnapshot((prev) => {
       let next = prev;
       for (const i of fresh) next = upsertRow(next, i);
-      const cleaned = next.filter((i) => !(i.resolved && liveOpenIds.has(i.id)));
+      const cleaned = next.filter((i) => !(i.resolved && openIds.has(i.id)));
       return cleaned.length === next.length ? next : cleaned;
     });
     if (fresh.length === 0) return;
@@ -452,7 +394,7 @@ export function useItems(opts?: {
     // 从活跃集 all 补进来，展开分组立即可见；权威帧到达后服务端按订阅 where
     // 分发（#1 移除/#3 put），补集自然退场由 live3s 接管，无重叠窗口。
     const byId = new Map<string, Item>();
-    for (const i of rows) byId.set(i.id, i);
+    for (const i of rows) if (!openIds.has(i.id)) byId.set(i.id, i);
     for (const i of all) if (i.resolved) byId.set(i.id, i);
     return [...byId.values()]
       // live3s 里 reopen 的乐观残留（resolved:false 行仍在 #3 lastData）一并滤掉
@@ -500,13 +442,8 @@ export function useItems(opts?: {
     });
   }, []);
   useEffect(() => {
-    if (rIdx.data == null || rIdx.fromCache) return;
-    const projRows = (
-      rIdx.data as {
-        items?: { id: string; archived?: boolean | null; metadata?: Record<string, unknown> | null }[];
-      }
-    ).items;
-    if (!Array.isArray(projRows)) return;
+    if (!Array.isArray(indexRows)) return;
+    const projRows = indexRows.filter((r) => r?.resolved === true && !openIds.has(r.id));
     const projMeta = new Map(
       projRows.filter((r) => r && !r.archived).map((r) => [r.id, r.metadata ?? {}]),
     );
@@ -541,7 +478,7 @@ export function useItems(opts?: {
           : ""),
     );
     setSnapshot(next);
-  }, [rIdx.data, rIdx.fromCache, snapshot, alignKick]);
+  }, [indexRows, openIds, snapshot, alignKick]);
 
   // 快照持久化：写入集 = 活跃+归档（live 全量）+ 已处理（激活窗口 ∪ 旧快照
   // 已处理存量——未激活/窗口外不能把已处理历史写薄，离线垫场靠它保全量近似）。
@@ -576,7 +513,8 @@ export function useItems(opts?: {
       )
         byId.set(i.id, i);
     for (const i of all) byId.set(i.id, i);
-    if (resolvedOn && !r3.fromCache) for (const i of live3s ?? []) byId.set(i.id, i);
+    for (const i of resolvedPage ?? [])
+      if (i.resolved && !openIds.has(i.id) && !deadTomb.has(i.id)) byId.set(i.id, i);
     debounceWriteSnapshot([...byId.values()]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, live1s, live2s, live3s, r3.fromCache, all, snapshot, tombV]);

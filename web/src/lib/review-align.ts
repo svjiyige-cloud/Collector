@@ -96,6 +96,8 @@ export function alignReviewPending(
 /** 形态对齐的投影行最小结构（id + 小字段；body/title 刻意缺席——见文件头
  *  注释，大字段保留快照行原值）。 */
 export interface ResolvedProjRow {
+  resolved?: boolean | null;
+  resolvedAt?: number | null;
   id: string;
   metadata?: Record<string, unknown> | null;
   category?: string | null;
@@ -119,11 +121,14 @@ export function alignResolvedShape(
     const row = rows[k];
     if (row.resolved) continue;
     const p = proj.get(row.id);
-    if (!p) continue; // 服务端投影无此行（未落库/reopen）：不动
+    if (!p || p.resolved === false) continue; // 服务端投影无此行（未落库/reopen）：不动
     if (out === null) out = [...rows];
     out[k] = {
       ...row,
       resolved: true,
+      resolvedAt: p.resolvedAt ?? row.resolvedAt,
+      claimed: false,
+      inProgress: false,
       metadata: p.metadata ?? {},
       category: p.category ?? null,
       tags: p.tags ?? null,
@@ -134,43 +139,43 @@ export function alignResolvedShape(
   return { next: out ?? rows, fixed };
 }
 
-/** 活跃池「已完成旧副本」即时剔除判定（2026-12-07 collector_d431e38c 实锤
- *  第三次「标记为已完成后又进了进行中」）——形态对齐（上）是快照根修，但
- *  它受写队列 blocked 暂缓/帧滞后影响；视图层用同一条权威投影先即时兜底：
- *  未解决形态的快照行若已被权威投影证明 resolved（projIds 命中）且本端 #1
- *  活跃行集里已没有它（跨端 resolve 的 removed 已到），就绝不放进活跃池
- *  （进行中列/收集箱）——同 id 的权威行在待阅/已完成里，这份就是跨端
- *  resolve 时 #1 只收 removed、快照未吸收新形态的滞留副本。
- *  - ⚠️ liveActiveIds 只装「仍以未解决形态存活的行 id」（2026-12-08
- *    collector_6453e22f 实锤「待阅点已完成→旧副本进收集箱」）：桥接 #1
- *    （rtstore 持久缓存）对跨端 resolve 是就地转 resolved:true 而不按
- *    where 移除——转形态行（resolved:true in #1）不算活跃，否则守门在
- *    桥接端（桌面/Android）恒反向失效，快照旧副本（resolved:false）畅通
- *    瀑布流出口的 !resolved 放行。
- *  - 本端 reopen 的乐观行会留在 #1 行集且是未解决形态（乐观 merge 不按
- *    where 移除），照常计入守门——刚 reopen 的条目不能藏；
- *  - projIds = null（投影尚无权威帧）时恒不剔，保持垫场原样。 */
-export function staleResolvedRow(
-  id: string,
-  projIds: Set<string> | null,
-  liveActiveIds: Set<string>,
-): boolean {
-  return projIds !== null && projIds.has(id) && !liveActiveIds.has(id);
-}
+/** 同一 id 只能有一个状态。先从已完成分页、投影和本地完成记录取证，
+ * 再合并快照、活跃、归档。回前台时这些订阅会分批恢复，不能靠遍历顺序
+ * 或「活跃列表里有正文」判断用户重开了条目。 */
+export function mergeItemWindows(
+  snapshot: Item[],
+  active: Item[] | undefined,
+  archived: Item[] | undefined,
+  page: Item[] | undefined,
+  index: ResolvedProjRow[] | undefined,
+) {
+  const done = new Map<string, number>();
+  for (const row of index ?? []) {
+    if (row?.resolved === true) done.set(row.id, row.resolvedAt ?? 0);
+  }
+  // 同一服务端行优先比较 updated_at，避免两端时钟偏差。分页未到时
+  // 用投影的完成时间。未确认的快照只能淘汰比它旧的行。
+  for (const row of snapshot) {
+    if (row.resolved && !done.has(row.id) && (row.updated_at || row.resolvedAt))
+      done.set(row.id, Math.max(row.updated_at ?? 0, row.resolvedAt ?? 0));
+  }
+  for (const row of page ?? []) {
+    if (row.resolved) done.set(row.id, row.updated_at ?? row.resolvedAt ?? done.get(row.id) ?? 0);
+  }
 
-/** live1 行集 → 「仍以未解决形态存活」的 id 集（staleResolvedRow 的守门口径）。
- *  ⚠️ 只认**真行**（body 为 string，2026-12-09 collector_f586df4f 第五次
- *  「待阅标已完成又进收集箱」实锤）：乐观层（rt-optimistic applyLocalPatch）
- *  在 update 找不到任何行集时会 append 一条只带 op 字段的半行（metadata-only
- *  的写 → 无 body、无 resolved）进**所有**含 items 的订阅行集（包括 #1）。
- *  半行不表示该行属于本订阅，以前整集计入守门 → 被跨端 resolve 的条目
- *  「活着」→ 快照里的陈旧 resolved:false 行放行进收集箱。快照 state 的行
- *  都过 validItems（body 必为 string，见 snapshot.ts），bodyless 只可能是
- *  乐观半行或投影行，剔除零误伤。 */
-export function liveActiveIdSet(
-  rows: ReadonlyArray<Pick<Item, "id" | "resolved" | "body">>,
-): Set<string> {
-  const s = new Set<string>();
-  for (const r of rows) if (!r.resolved && typeof r.body === "string") s.add(r.id);
-  return s;
+  const byId = new Map<string, Item>();
+  const accept = (row: Item, live: boolean) => {
+    if (typeof row.body !== "string") return;
+    const completed = done.get(row.id);
+    // 刚重开时，乐观行与完成行同版本；服务端重开后则有更高版本。
+    // 无版本的旧快照不能覆盖权威完成记录。
+    if (!row.resolved && completed !== undefined &&
+        !(live && (row.updated_at ?? 0) >= completed)) return;
+    byId.set(row.id, row);
+  };
+  for (const row of snapshot) if (!row.resolved) accept(row, false);
+  for (const row of active ?? []) accept(row, true);
+  // 归档订阅里的非归档副本没有资格覆盖活跃行或补回已移出的条目。
+  for (const row of archived ?? []) if (row.archived) accept(row, true);
+  return [...byId.values()];
 }

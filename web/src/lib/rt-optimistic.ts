@@ -28,6 +28,20 @@ export interface RtOptimisticDeps {
   hasQueuedWrites?: () => boolean;
 }
 
+// 跨集合只补符合目标状态的条目。原地更新仍保留转态行，供 useItems
+// 在服务端确认前显示。一次性查询等非 JSON 键没有可用的 where。
+function acceptsItem(key: string, row: Record<string, unknown>): boolean {
+  if (!key.startsWith("{")) return true;
+  try {
+    const where = JSON.parse(key)?.items?.$?.where;
+    return ["resolved", "archived"].every((k) =>
+      typeof where?.[k] !== "boolean" || where[k] === (row[k] === true)
+    );
+  } catch {
+    return true;
+  }
+}
+
 export function createRtOptimistic(deps: RtOptimisticDeps) {
   const { keyStore, keySubs } = deps;
   const hasQueuedWrites = () => deps.hasQueuedWrites?.() === true;
@@ -106,7 +120,13 @@ export function createRtOptimistic(deps: RtOptimisticDeps) {
           if (!Array.isArray(rows)) continue;
           for (const r of rows) {
             const rid = (r as { id?: unknown }).id;
-            if (typeof rid === "string" && !m.has(rid)) m.set(rid, r as Record<string, unknown>);
+            if (typeof rid !== "string") continue;
+            const prev = m.get(rid);
+            const row = r as Record<string, unknown>;
+            // 投影往往先注册。跨列表重开需要完整正文，且不能用旧领取行打底。
+            if (!prev || (entity === "items" && typeof row.body === "string" &&
+              (typeof prev.body !== "string" || Number(row.updated_at ?? 0) > Number(prev.updated_at ?? 0))))
+              m.set(rid, row);
           }
         }
         srcMaps.set(entity, m);
@@ -197,7 +217,9 @@ export function createRtOptimistic(deps: RtOptimisticDeps) {
                 if (!where?.$gte || op.id < where.$gte || op.id >= where.$lt) continue;
               }
               if (op.op === "update" && !srcBody && !opBody && !state) continue;
-              next = [...next, { ...(src ?? {}), ...(op.data ?? {}), id: op.id } as unknown];
+              const added = { ...(src ?? {}), ...(op.data ?? {}), id: op.id };
+              if (entity === "items" && !acceptsItem(key, added)) continue;
+              next = [...next, added];
               eTouched = true;
             }
           }
@@ -263,6 +285,10 @@ export function createRtOptimistic(deps: RtOptimisticDeps) {
   const inflight = new Map<string, { entity: string; del: boolean; data: Record<string, unknown>; at: number }>();
   const INFLIGHT_TTL = 60_000;
 
+  // 全量帧、增量帧和同 id 后续写必须共用过期规则。否则旧领取补丁
+  // 会在回前台时重放，或借下一次 metadata 更新重新获得完整 TTL。
+  const expired = (at: number, now: number) => now - at > INFLIGHT_TTL && !hasQueuedWrites();
+
   /** 写入在途记账（transact / finalizeHold 的 ops；Map by id 字段级累积）。 */
   function trackInflight(ops: TxOp[]) {
     const now = Date.now();
@@ -279,7 +305,7 @@ export function createRtOptimistic(deps: RtOptimisticDeps) {
         entity: op.entity,
         del: false,
         // create 接在 delete 后 = 重建：丢弃删前残留字段，以 create 全行为基
-        data: prev && !prev.del && prev.entity === op.entity ? { ...prev.data, ...d } : d,
+        data: prev && !prev.del && prev.entity === op.entity && !expired(prev.at, now) ? { ...prev.data, ...d } : d,
         at: now,
       });
     }
@@ -320,7 +346,7 @@ export function createRtOptimistic(deps: RtOptimisticDeps) {
       // （collector_67abae75：WAL 积压 3-7 分钟期间 60s TTL 到期，重连 init
       // 帧带着无 reviewedAt 的服务器行到达，乐观值被冲掉 → 待阅条目回弹。
       // 队列清空后回到正常 TTL 兜底，别端同字段写仍能回正）
-      if (now - e.at > INFLIGHT_TTL && !hasQueuedWrites()) {
+      if (expired(e.at, now)) {
         inflight.delete(id);
         continue;
       }
@@ -382,7 +408,12 @@ export function createRtOptimistic(deps: RtOptimisticDeps) {
         return JSON.stringify(a) === JSON.stringify(b);
       return false;
     };
+    const now = Date.now();
     for (const [id, e] of inflight) {
+      if (expired(e.at, now)) {
+        inflight.delete(id);
+        continue;
+      }
       const row = rows.get(id);
       if (row == null) continue; // patch 没提这行：不下结论（见块注释）
       if (e.del) {
@@ -423,7 +454,7 @@ export function createRtOptimistic(deps: RtOptimisticDeps) {
     const hits = new Map<string, { del: boolean; data?: Record<string, unknown> }>();
     for (const [id, e] of inflight) {
       // 与 reconcileInflight 同口径：队列非空时在途写不过期（垫场不被旧帧冲掉）
-      if (now - e.at > INFLIGHT_TTL && !hasQueuedWrites()) continue;
+      if (expired(e.at, now)) continue;
       if (e.entity !== entity) continue;
       hits.set(id, { del: e.del, data: e.data });
     }

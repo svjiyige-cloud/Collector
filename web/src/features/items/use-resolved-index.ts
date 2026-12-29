@@ -33,6 +33,7 @@ import { scopeItems } from "@/lib/item-scope";
 export interface ResolvedIndexRow {
   id: string;
   resolved?: boolean | null;
+  resolvedAt?: number | null;
   metadata?: Record<string, unknown> | null;
   category?: string | null;
   tags?: string[] | null;
@@ -44,6 +45,7 @@ export interface ResolvedIndexRow {
 const INDEX_FIELDS = [
   "id",
   "resolved",
+  "resolvedAt",
   "metadata",
   "category",
   "tags",
@@ -79,6 +81,6 @@ export function useResolvedIndex(): ResolvedIndex {
   const live = (r.data as { items?: ResolvedIndexRow[] } | null | undefined)?.items;
   // 归档已解决不进计数（resolved 集在 use-items 里同样排除归档——待阅/已完成
   // 都是「未归档的已解决」，归档是「暂时不想看」，与解决正交互斥）
-  const rows = useMemo(() => scopeItems((live ?? []).filter((i) => i && !i.archived)), [live]);
+  const rows = useMemo(() => scopeItems((live ?? []).filter((i) => i?.resolved === true && !i.archived)), [live]);
   return { rows, framed: r.data != null };
 }
