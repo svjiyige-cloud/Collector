@@ -227,7 +227,7 @@ export function QuickToolbar({
           低频排版动作，前边留给高频的标签/列表/引号；代码块之后依次
           标题、加粗收尾 */}
       {voiceBar.visible && (
-        <div className={voiceBar.leaving ? "voice-leave" : "animate-section-in"}>
+        <div data-voice-phase={voice.state?.phase} className={voiceBar.leaving ? "voice-leave" : "animate-section-in"}>
           <VoiceRecorder voice={voice} compact onConfirm={({ text }) => {
             insert(text);
             voice.cancel();

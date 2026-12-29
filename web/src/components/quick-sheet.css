@@ -25,3 +25,8 @@
 @media (forced-colors: active) {
   .quick-sheet-writing:focus-within { outline: 2px solid Highlight; outline-offset: -2px; }
 }
+
+/* 校对时保留编辑器、选区和派发设置，插入或放弃时立即恢复。 */
+.quick-sheet-panel:has([data-voice-phase="review"]) .quick-sheet-fields {
+  display: none;
+}

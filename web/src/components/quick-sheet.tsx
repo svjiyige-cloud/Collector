@@ -1845,6 +1845,7 @@ export const QuickSheet = memo(function QuickSheet({
         />
         </div>
         )}
+        <div className="quick-sheet-fields contents">
         {/* 系统图片选择器的 hidden input 在 QuickToolbar 里（onFiles 回插）。
             全屏态（2026-10-21）：编辑区 flex-1 占满剩余可滚；内层 .tiptap 的
             45svh 封顶解除（滚动由本容器接管）——后代变体选择器 0,2,0 压过
@@ -1919,6 +1920,7 @@ export const QuickSheet = memo(function QuickSheet({
             ——在输入框下边、绝不进编辑器内容；见 ai-note-block.tsx。召回态
             隐藏（内容已不是 editing.item 的，备注会错位，2026-10-24） */}
         {item && !recall && <AiNoteBlock item={item} />}
+        </div>
         {/* 工具栏列表态隐藏（2026-10-24）——保存按钮在列表态无意义 */}
         {!histOpen && (
         <QuickToolbar
