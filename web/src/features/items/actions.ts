@@ -1707,7 +1707,7 @@ export async function assignRouteProject(
             project,
             conf: null,
             reason: "手动指定路由",
-            execution,
+            execution: r.execution ?? execution,
             status: "dispatched",
             where: r.where,
             key: r.key,

@@ -174,12 +174,13 @@ class OverlayDispatchJob(
         val agent = JSONObject(last.getJSONObject("agentDispatch").toString())
             .put("key", key)
             .put("where", where)
-        for (k in listOf("queued", "waitSec")) if (data.has(k)) agent.put(k, data.get(k))
+        for (k in listOf("queued", "waitSec", "execution")) if (data.has(k)) agent.put(k, data.get(k))
         val reserved = job.getJSONObject("reserved")
         val meta = JSONObject(reserved.getJSONObject("metadata").toString())
             .put(
                 "router",
                 JSONObject(last.getJSONObject("router").toString()).put("key", key).put("where", where)
+                    .apply { data.optJSONObject("execution")?.let { put("execution", it) } }
             )
             .put("agentDispatch", agent)
         return JSONObject()
@@ -201,6 +202,8 @@ class OverlayDispatchJob(
         val out = JSONObject()
             .put("key", key)
             .put("where", d.optString("where").ifEmpty { if (queued) "waiting-mac" else "" })
+        d.optJSONObject("execution")?.takeIf { it.optString("agent") in listOf("codex", "claude") }
+            ?.let { out.put("execution", it) }
         if (queued) out.put("queued", true)
         if (d.has("waitSec")) out.put("waitSec", d.get("waitSec"))
         return out

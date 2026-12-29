@@ -83,14 +83,14 @@ const DISPATCH_KEYS = ["agentDispatch", "claimedBy", "heldBy", "needsHuman", "ro
 export function backstopFinalMeta(
 	fresh: Meta,
 	a: DirectMark,
-	r: Pick<AgentDispatchResult, "key" | "where" | "queued">,
+	r: Pick<AgentDispatchResult, "key" | "where" | "queued" | "execution">,
 	now = Date.now(),
 ): Meta {
 	return {
 		...(a.proj === true && !!fresh.claimedBy
-			? { router: { status: "dispatched", manual: true, at: now, project: a.alias, key: r.key, where: r.where, v: 1 } }
+			? { router: { status: "dispatched", manual: true, at: now, project: a.alias, ...(r.execution && { execution: r.execution }), key: r.key, where: r.where, v: 1 } }
 			: {}),
-		agentDispatch: { ...a, key: r.key, where: r.where, ...(r.queued ? { queued: true } : {}) },
+		agentDispatch: { ...a, ...(r.execution && { execution: r.execution }), key: r.key, where: r.where, ...(r.queued ? { queued: true } : {}) },
 	};
 }
 

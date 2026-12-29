@@ -96,7 +96,12 @@ export function runningExecution(row: {
   ].reduce<Run | undefined>((latest, r) => r && (!latest || (r.at ?? 0) > (latest.at ?? 0)) ? r : latest, undefined);
   const claimed = row.claimed || row.inProgress || Object.values(m.claimedBy ?? {}).some(Boolean);
   if (!active && (!claimed || (m.routeNow && !m.heldBy))) return null;
-  const snapshot = active?.execution;
+  // A direct assignment can have both a local reservation and a router receipt.
+  // Only reconcile the same dispatch. A later request still owns its own badge.
+  const confirmed = active === agentDispatch && agentDispatch?.key && router?.status === "dispatched"
+    && router.key === agentDispatch.key && router.execution && validExecution(router.execution)
+    && (!agentDispatch.sid || router.sid === agentDispatch.sid) ? router.execution : undefined;
+  const snapshot = confirmed ?? active?.execution;
   const execution = snapshot && validExecution(snapshot) ? snapshot
     : executionOf(m) ?? (active ? { agent: "claude" as const } : undefined);
   const starting = active && active === agentDispatch && !active.key && !m.heldBy;

@@ -288,7 +288,7 @@ async function dispatchMacAgent(
 				metadata: dropPersonalOnShare(
 					{
 						...(item.metadata ?? {}),
-						agentDispatch: { execution, alias: MAC_AGENT_ALIAS, key: r.key, where: r.where, at: Date.now(), mac: true as const },
+						agentDispatch: { execution: r.execution ?? execution, alias: MAC_AGENT_ALIAS, key: r.key, where: r.where, at: Date.now(), mac: true as const },
 					},
 					agentShareValue(MAC_AGENT_ALIAS)
 				),
@@ -405,7 +405,7 @@ async function dispatchProjectAgent(
 				metadata: {
 					...optimisticMeta(),
 					agentDispatch: {
-						execution,
+						execution: r.execution ?? execution,
 						alias: name,
 						key: r.key,
 						where: r.where,
@@ -644,7 +644,7 @@ async function dispatchProjectBatchInner(items: Item[], name: string, override?:
 			shareToUid: share, claimed: true,
 			metadata: {
 				...metadata,
-				router: { status: "dispatched", manual: true, at, project: name, key: r.key, where: r.where, v: 1 },
+				router: { status: "dispatched", manual: true, at, project: name, execution: r.execution ?? execution, key: r.key, where: r.where, v: 1 },
 				agentDispatch: { ...(metadata.agentDispatch as object), ...r },
 			},
 		}));

@@ -191,6 +191,18 @@ class OverlayDispatchJobTest {
         assertTrue(fx.marks.map.isEmpty())
     }
 
+    @Test fun switchedModel_isRecordedOnBothDispatchSnapshots() {
+        val fx = Fixture()
+        val net = Fake(reply = { 200 to """{"ok":true,"data":{"where":"mac","key":"q","queued":true,"execution":{"agent":"codex","model":"gpt-6.3-astra"}}}""" })
+        assertEquals(OverlayDispatchJob.Result.QUEUED, fx.run(net).result)
+        val meta = lastData(net).getJSONObject("metadata")
+        for (field in listOf("router", "agentDispatch")) {
+            val actual = meta.getJSONObject(field).getJSONObject("execution")
+            assertEquals("codex", actual.getString("agent"))
+            assertEquals("gpt-6.3-astra", actual.getString("model"))
+        }
+    }
+
     @Test fun queuedReceipt_isAcceptedWithoutKey() {
         val fx = Fixture()
         val net = Fake(reply = { 200 to """{"ok":true,"data":{"where":"waiting-mac","queued":true,"waitSec":300}}""" })

@@ -75,14 +75,14 @@ export function readOverlayDispatchStatus(): string | null {
 /** 终态写入：占位态 metadata + router 留痕 + 回执合并进 agentDispatch。 */
 export function overlayFinalState(
 	job: OverlayDispatchJob,
-	r: { key: string; where: string; queued?: boolean; waitSec?: number },
+	r: { key: string; where: string; execution?: AgentExecution; queued?: boolean; waitSec?: number },
 ): { shareToUid: string; claimed: true; metadata: Record<string, unknown> } {
 	return {
 		shareToUid: job.reserved.shareToUid,
 		claimed: true,
 		metadata: {
 			...job.reserved.metadata,
-			router: { ...job.final.router, key: r.key, where: r.where },
+			router: { ...job.final.router, ...(r.execution && { execution: r.execution }), key: r.key, where: r.where },
 			agentDispatch: { ...job.final.agentDispatch, ...r },
 		},
 	};

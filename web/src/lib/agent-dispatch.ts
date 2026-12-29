@@ -8,6 +8,7 @@
 // 通道、同一完成回写语义。本模块只抽**原始调用**（返回 key/where 供派发
 // 记账用）；share.ts 那份是产品层（@别名解析 + toast + shareToUid 标记），
 // 2026-10-25 并行会话在改，故未强行合并——新代码一律走这里，勿再抄 fetch。
+import { validExecution } from "../../shared/execution.mjs";
 import { DEFAULT_EXECUTION, type AgentExecution } from "./agent-execution";
 import { GW_URL, ticketEndpoint } from "@/lib/relay";
 import { gwFreshToken } from "@/lib/platform-auth";
@@ -40,6 +41,7 @@ export interface AgentDispatchArgs {
 }
 
 export interface AgentDispatchResult {
+  execution?: AgentExecution;
   /**
    * 幂等键（后续 statuses/read_tail 跟进用）。排队受理（queued）时还没有
    * 会话，恒为空串。
@@ -101,7 +103,7 @@ export async function postAgentDispatch(
   let parsed = false;
   let j: {
     ok?: boolean;
-    data?: { where?: string; key?: string; queued?: unknown; resumeDropped?: boolean; waitSec?: unknown } | null;
+    data?: { execution?: unknown; where?: string; key?: string; queued?: unknown; resumeDropped?: boolean; waitSec?: unknown } | null;
     error?: string;
     // gw 错误契约（worker/errors.ts）三键：code/message/error——上游只给
     // message 时也读到人话（别退化成裸 HTTP 码）
@@ -147,6 +149,8 @@ export async function postAgentDispatch(
     throw new Error(detail);
   }
   if (!res.ok || !j.ok) fail();
+  // Older gateways omit execution. Never erase the reserved selection with undefined.
+  const actual = data?.execution && validExecution(data.execution) ? { execution: data.execution } : {};
   if (data?.queued === true) {
     // 排队受理（见 AgentDispatchResult.queued）：任务已被云端 agent 收下，
     // 此刻没有会话、没有 key。warn 级留痕——Mac 离线值得看见，但不是故障
@@ -160,6 +164,7 @@ export async function postAgentDispatch(
       "warn",
     );
     return {
+      ...actual,
       key: typeof data.key === "string" ? data.key : "",
       where,
       queued: true,
@@ -170,7 +175,7 @@ export async function postAgentDispatch(
   if (!key) fail();
   // 成功也留一笔（info 折叠态）——「派过没」的取证依据（与失败同 kind，检索一处全见）
   logDiag("agent-dispatch", `已派出 key=${key} where=${data.where ?? "?"}`);
-  return { key, where: data.where ?? "", resumeDropped: data.resumeDropped === true };
+  return { ...actual, key, where: data.where ?? "", resumeDropped: data.resumeDropped === true };
 }
 
 /**
