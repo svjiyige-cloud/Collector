@@ -63,6 +63,20 @@
   transition: transform 95ms linear;
 }
 .recorder-compact .recorder-levels { height: 32px; }
+
+/* 快速记录校对时按内容增高，在面板内留出标题、操作行和底部安全区。 */
+.recorder-compact textarea {
+  --review-limit: clamp(5rem, 88svh - 16rem - env(safe-area-inset-bottom), 36rem);
+  height: var(--review-limit);
+}
+@supports (field-sizing: content) {
+  .recorder-compact textarea {
+    field-sizing: content;
+    height: auto;
+    min-height: min(12rem, var(--review-limit));
+    max-height: var(--review-limit);
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .recorder-levels { display: none; }
 }
