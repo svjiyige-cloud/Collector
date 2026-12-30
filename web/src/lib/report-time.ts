@@ -50,6 +50,53 @@ type Node = {
 
 const textNode = (value: string): Node => ({ type: "text", value });
 
+// Markdown folds soft breaks in pasted bullet lists. Split only paragraph text,
+// keeping links, emphasis, inline code and fenced blocks intact.
+function reportBullets(p: Node): Node[] {
+  if (!p.children?.some(n => n.type === "text" && typeof n.value === "string" && n.value.includes("•"))) return [p];
+  const lines: Node[][] = [[]];
+  for (const n of p.children) {
+    if (n.type !== "text" || typeof n.value !== "string") {
+      lines.at(-1)!.push(n);
+      continue;
+    }
+    n.value.split(/\r?\n/).forEach((s, i) => {
+      if (i) lines.push([]);
+      if (s) lines.at(-1)!.push(textNode(s));
+    });
+  }
+  const bullet = /^[ \t]*•[ \t]+/;
+  const label = /^([^｜|\s]{1,32})[ \t]*｜[ \t]*/;
+  const starts = (line: Node[]) => line[0]?.type === "text" && bullet.test(String(line[0].value));
+  if (!lines.some(starts)) return [p];
+  const blocks: Node[] = [];
+  for (let i = 0; i < lines.length;) {
+    const first = i;
+    const isList = starts(lines[i++]);
+    while (i < lines.length && starts(lines[i]) === isList) i++;
+    const group = lines.slice(first, i);
+    if (!isList) {
+      blocks.push({ type: "paragraph", children: group.flatMap((line, j) => j ? [textNode("\n"), ...line] : line) });
+      continue;
+    }
+    for (const line of group) line[0].value = String(line[0].value).replace(bullet, "");
+    const named = group.length > 1 && group.every(line => label.test(String(line[0].value)));
+    const children = group.map(line => {
+      if (named) {
+        const value = String(line[0].value);
+        const match = label.exec(value)!;
+        line[0].value = value.slice(match[0].length);
+        line.unshift({ type: "strong", children: [textNode(match[1])] });
+      }
+      return { type: "listItem", children: [{ type: "paragraph", children: line }] };
+    });
+    const list: Node = { type: "list", ordered: false, children };
+    if (named) list.data = { hName: "ul", hProperties: { className: "report-rows" } };
+    blocks.push(list);
+  }
+  return blocks;
+}
+
 /** 在 Markdown 解析后处理，绝不改写链接、代码块或命令。仅整段为时刻的行内代码例外。 */
 export function reportTimes(locale: string) {
   return () => (tree: Node) => {
@@ -111,6 +158,9 @@ export function reportTimes(locale: string) {
     function visit(node: Node): Node[] {
       if (node.type === "text" || node.type === "inlineCode") return inline(node);
       if (!node.children || node.type === "link" || node.type === "linkReference") return [node];
+      if (node.type === "root" || node.type === "blockquote") {
+        node.children = node.children.flatMap(child => child.type === "paragraph" ? reportBullets(child) : [child]);
+      }
       node.children = node.children.flatMap(visit);
       if (node.type === "paragraph" || node.type === "tableCell") {
         let previous = today;
