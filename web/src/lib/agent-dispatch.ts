@@ -71,6 +71,13 @@ export interface AgentDispatchResult {
 // Losing the response does not grant permission to undo the server's claim.
 export class ReceiptUnknown extends Error {}
 
+/** 执行端明确在启动原会话前拒绝了请求，尚未送入用户指令。 */
+export class ResumeRejected extends Error {}
+
+// CCHive 本地 start 和 Mac 中转的错误前缀不同。只认启动阶段的明确拒绝，
+// 不从网络异常、Mac send 失败或带有回执的响应推断能安全另开会话。
+const RESUME_REJECTED = /^(?:Mac start 失败:\s*)?(?:运行中的会话配置不同，请新建会话|会话不存在|session not found|(?:原会话|运行中的会话)?(?:不支持|无法|不能)切换模型(?:，请新建会话)?)$/i;
+
 export async function postAgentDispatch(
   args: AgentDispatchArgs
 ): Promise<AgentDispatchResult> {
@@ -160,6 +167,11 @@ export async function postAgentDispatch(
     if (versioned && (res.status >= 500 || (res.ok && !parsed))) {
       logDiag("agent-dispatch", `桌面回执待确认：${detail}`, "warn");
       throw new ReceiptUnknown(detail);
+    }
+    if (args.resume && (res.ok || res.status === 409) && j.ok === false &&
+        !data?.key && !data?.queued && upstream && RESUME_REJECTED.test(upstream.trim())) {
+      logDiag("agent-dispatch", `原会话拒绝续接：${detail}`, "warn");
+      throw new ResumeRejected(detail);
     }
     logDiag("agent-dispatch", `派发失败：${detail}`, "error");
     throw new Error(detail);

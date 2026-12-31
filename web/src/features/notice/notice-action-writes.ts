@@ -33,7 +33,7 @@ import { logDiag } from "@/lib/diag";
 import { routeRemoteCwd } from "@/lib/route-mark";
 import { DEFAULT_EXECUTION, continuationTarget, originalExecution, type AgentExecution } from "@/lib/agent-execution";
 import { resumeDeviceOf } from "@/lib/review-continue";
-import { TRANSIENT_DISPATCH_FAIL, dispatchWhereText, postAgentDispatch } from "@/lib/agent-dispatch";
+import { ResumeRejected, dispatchWhereText, postAgentDispatch } from "@/lib/agent-dispatch";
 import {
   ownerHandoff,
   buildCycleRecurring,
@@ -253,12 +253,11 @@ export async function continueFromNotice(
       if (!opts?.silent) toast.success(tCurrent(reply ? "notice.nextStep.replyResumed" : "notice.nextStep.resumed", { where: r.where === "mac" ? "Mac" : "hong1" }));
       return true;
     } catch (e) {
-      const msg = e instanceof Error ? e.message : "?";
-      if (ownerHandoff(item) || TRANSIENT_DISPATCH_FAIL.test(msg) || !/会话不存在|session not found|切换模型/i.test(msg)) {
+      if (ownerHandoff(item) || !(e instanceof ResumeRejected)) {
         if (!opts?.silent) toast.error(tCurrent("notice.nextStep.unconfirmed"));
         return false;
       }
-      logDiag("notice-continue", `原会话无法续接，定向新开会话 ${item.id}：${msg}`, "warn");
+      logDiag("notice-continue", `原会话无法续接，定向新开会话 ${item.id}：${e.message}`, "warn");
     }
   } else if (canResume && cont.key && ownerHandoff(item)) {
     if (!opts?.silent) toast.error(tCurrent("notice.nextStep.unconfirmed"));
