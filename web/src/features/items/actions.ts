@@ -33,6 +33,7 @@ import {
   dispatchWhereText,
   postAgentDispatch,
   postAgentDispatchWithRetry,
+  ReceiptUnknown,
 } from "@/lib/agent-dispatch";
 import { routeBrief, routeMarkOf, routeRemoteCwd } from "@/lib/route-mark";
 import { deferUntilOf, stripDeferKeys, withDeferKeys } from "@/lib/defer";
@@ -1686,7 +1687,7 @@ export async function assignRouteProject(
   const baseMeta = stripDeferKeys(item.metadata);
   // 先落「手动指定」标记 + 项目标（离线也能写——SDK 队列自动补推）
   const execution = executionOf(item.metadata) ?? PROJECT_EXECUTION;
-  const manualMark = { at: now, project, conf: null, reason: "手动指定路由", status: "manual", v: 1 };
+  const manualMark = { at: now, project, execution, conf: null, reason: "手动指定路由", status: "manual", v: 1 };
   db.transact(
     db.tx.items[item.id].update({
       ...(nextTags !== tags ? { tags: nextTags } : {}),
@@ -1697,8 +1698,8 @@ export async function assignRouteProject(
     })
   );
   try {
-    const r = await postAgentDispatch({ execution, cwd: routeRemoteCwd(project), assignment: { ids: [item.id], project, create: false }, text: routeBrief(item, project) });
-    db.transact(
+    const r = await postAgentDispatch({ execution, cwd: routeRemoteCwd(project), assignment: { ids: [item.id], project, create: false, ...(execution.agent === "codex" && { reservedAt: now }) }, text: routeBrief(item, project) });
+    if (!r.reservedAt) db.transact(
       db.tx.items[item.id].update({
         metadata: {
           ...baseMeta,
@@ -1720,6 +1721,7 @@ export async function assignRouteProject(
     toast.success(t("actions.route.dispatched", { project, where: dispatchWhereText(r) }));
     return true;
   } catch (e) {
+    if (e instanceof ReceiptUnknown) return true;
     // 网络层 TypeError（Failed to fetch）补同源旁证：断网 / 服务端异常被 CORS
     // 吞（gw 500 事故同款判据，见 diag.fetchFailHint）
     const hint = e instanceof TypeError ? ` ${await fetchFailHint(GW_URL ? ticketEndpoint(GW_URL) : "")}` : "";

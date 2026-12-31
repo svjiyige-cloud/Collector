@@ -22,7 +22,7 @@ export interface AgentDispatchArgs {
   cwd: string;
   /** 任务书（条目正文 + 回写指令），≤8000 字符。 */
   text: string;
-  assignment?: { ids: string[]; project: string; create: boolean };
+  assignment?: { ids: string[]; project: string; create: boolean; reservedAt?: number };
   /** 目标设备别名（cchive v4）；缺省 = 本地优先（Mac 在线投 Mac，离线
    *  hong1 自己跑）。 */
   device?: string;
@@ -41,10 +41,11 @@ export interface AgentDispatchArgs {
 }
 
 export interface AgentDispatchResult {
+  /** The authenticated desktop queue will commit this exact reservation. */
+  reservedAt?: number;
   execution?: AgentExecution;
   /**
-   * 幂等键（后续 statuses/read_tail 跟进用）。排队受理（queued）时还没有
-   * 会话，恒为空串。
+   * 桌面排队时已有回执编号。旧通道等待 Mac 时可能为空串。
    */
   key: string;
   /** 落点 "mac" | "local"；排队受理 = "waiting-mac"（cchive-agent 原值）。 */
@@ -66,8 +67,10 @@ export interface AgentDispatchResult {
   waitSec?: number;
 }
 
-/** 派活（一次 HTTP，成功返回 key/where——排队受理时 `queued:true` 且无 key；
- *  失败抛错，调用方决定冷却/重试）。 */
+// Only a versioned, owner-authorized desktop assignment is safe to repeat.
+// Losing the response does not grant permission to undo the server's claim.
+export class ReceiptUnknown extends Error {}
+
 export async function postAgentDispatch(
   args: AgentDispatchArgs
 ): Promise<AgentDispatchResult> {
@@ -78,21 +81,30 @@ export async function postAgentDispatch(
   // 指令」拿死票打 gw → 401 unauthorized，用户只看到裸 401）。与 ASR/askAI
   // 同一个修法（collector_89e5ad21 / 06d62d31）：临期/过期先刷新，再发。
   const token = await gwFreshToken();
+  const versioned = args.execution?.agent === "codex" && !!args.assignment?.reservedAt;
+  const send = () => fetch(url, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify({ op: "dispatch", args: { ...args, execution: args.execution ?? DEFAULT_EXECUTION } }),
+    signal: AbortSignal.timeout(30_000),
+  });
   let res: Response;
   try {
-    res = await fetch(url, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      },
-      body: JSON.stringify({ op: "dispatch", args: { ...args, execution: args.execution ?? DEFAULT_EXECUTION } }),
-      signal: AbortSignal.timeout(30_000),
-    });
+    if (versioned) {
+      const first = await send().catch(() => null);
+      res = first && first.status < 500 ? first : await send();
+    } else res = await send();
   } catch (e) {
     // 网络层失败（断网/中转不可达/超时）——同款留痕（collector_8e653c94：这类
     // 失败此前零痕迹，用户只看到 toast 一闪）
     const msg = e instanceof Error ? e.message : String(e);
+    if (versioned) {
+      logDiag("agent-dispatch", `桌面回执待确认：${msg}`, "warn");
+      throw new ReceiptUnknown(msg);
+    }
     logDiag("agent-dispatch", `派发请求未达：${msg}`, "error");
     throw e;
   }
@@ -103,7 +115,7 @@ export async function postAgentDispatch(
   let parsed = false;
   let j: {
     ok?: boolean;
-    data?: { execution?: unknown; where?: string; key?: string; queued?: unknown; resumeDropped?: boolean; waitSec?: unknown } | null;
+    data?: { reservedAt?: number; desktop?: boolean; execution?: unknown; where?: string; key?: string; queued?: unknown; resumeDropped?: boolean; waitSec?: unknown } | null;
     error?: string;
     // gw 错误契约（worker/errors.ts）三键：code/message/error——上游只给
     // message 时也读到人话（别退化成裸 HTTP 码）
@@ -145,6 +157,10 @@ export async function postAgentDispatch(
     // 标识」排查实锤：派活失败只弹一下 toast，云端/设备双侧零痕迹——服务端
     // 无请求记录 + 设备日志无条目，无从归因。失败/error 进环形日志随设备上
     // 云，下次「没反应」直接查 get_device_log q:"agent-dispatch"）
+    if (versioned && (res.status >= 500 || (res.ok && !parsed))) {
+      logDiag("agent-dispatch", `桌面回执待确认：${detail}`, "warn");
+      throw new ReceiptUnknown(detail);
+    }
     logDiag("agent-dispatch", `派发失败：${detail}`, "error");
     throw new Error(detail);
   }
@@ -152,22 +168,21 @@ export async function postAgentDispatch(
   // Older gateways omit execution. Never erase the reserved selection with undefined.
   const actual = data?.execution && validExecution(data.execution) ? { execution: data.execution } : {};
   if (data?.queued === true) {
-    // 排队受理（见 AgentDispatchResult.queued）：任务已被云端 agent 收下，
-    // 此刻没有会话、没有 key。warn 级留痕——Mac 离线值得看见，但不是故障
-    //（文案不带「失败」字样，级别显式给）
+    // Desktop queues even when the Mac is online. Only waiting-mac denotes an offline fallback.
     const waitSec =
       typeof data.waitSec === "number" && Number.isFinite(data.waitSec) ? data.waitSec : undefined;
     const where = typeof data.where === "string" && data.where ? data.where : "waiting-mac";
-    logDiag(
-      "agent-dispatch",
-      `已受理排队 where=${where}（Mac 离线，上线后自动投递，最多等 ${waitSec ?? "?"}s）`,
-      "warn",
-    );
+    const desktop = data.desktop === true && where === "mac" && typeof data.key === "string" && !!data.key;
+    const reservedAt = desktop && args.execution?.agent === "codex" && data.reservedAt === args.assignment?.reservedAt
+      ? data.reservedAt : undefined;
+    if (desktop) logDiag("agent-dispatch", `桌面队列已受理 key=${data.key}`);
+    else logDiag("agent-dispatch", `已受理排队 where=${where}（Mac 离线，上线后自动投递，最多等 ${waitSec ?? "?"}s）`, "warn");
     return {
       ...actual,
       key: typeof data.key === "string" ? data.key : "",
       where,
       queued: true,
+      ...(reservedAt && { reservedAt }),
       ...(waitSec !== undefined ? { waitSec } : {}),
     };
   }
@@ -185,7 +200,7 @@ export async function postAgentDispatch(
  * where 是 "waiting-mac"，三元会把它显示成 hong1。
  */
 export function dispatchWhereText(r: Pick<AgentDispatchResult, "where" | "queued" | "waitSec">): string {
-  if (r.queued) {
+  if (r.queued && r.where !== "mac") {
     const min = typeof r.waitSec === "number" && r.waitSec > 0 ? Math.max(1, Math.round(r.waitSec / 60)) : 0;
     return min > 0
       ? tCurrent("misc.dispatchQueuedWhereMin", { min })

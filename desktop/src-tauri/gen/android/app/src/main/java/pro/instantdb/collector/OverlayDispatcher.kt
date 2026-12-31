@@ -102,8 +102,15 @@ class OverlayDispatchJob(
         // ② 续跑：上一轮已定终态，只差最后一笔写
         parse(marks.read(OK))?.let { return finish(it) }
         if (marks.has(FAIL)) return finish(null, marks.read(FAIL) ?: reason)
-        // ③ 上一轮发过派发请求却没记下结果（进程被杀 / 长冻）：不重发，按失败回滚
-        if (marks.has(REQ)) {
+        // Only a gateway-bound desktop round may retry a lost response.
+        val args = job.getJSONObject("args")
+        val bound = args.optJSONObject("execution")?.optString("agent") == "codex" &&
+            args.optJSONObject("assignment")?.optLong("reservedAt") == job.getLong("at")
+        if (bound && (marks.has(REQ) || marks.has(SENT)) && (state != State.OURS || expired)) {
+            marks.clear()
+            return Outcome(Result.SUPERSEDED)
+        }
+        if (marks.has(REQ) && !bound) {
             marks.write(FAIL, reason)
             return finish(null, reason)
         }
@@ -147,6 +154,7 @@ class OverlayDispatchJob(
             marks.write(OK, data.toString())
             return finish(data)
         }
+        if (bound && (code == 0 || code >= 500)) return Outcome(Result.RETRY)
         val why = failure(code, body)
         marks.write(FAIL, why)
         return finish(null, why)
@@ -156,7 +164,8 @@ class OverlayDispatchJob(
     private fun finish(data: JSONObject?, reason: String = ""): Outcome {
         val id = job.getString("id")
         val patch = data?.let { finalState(it) } ?: JSONObject(job.getJSONObject("rollback").toString())
-        if (net.mutate(JSONArray().put(stateOp(id, patch)), LABEL) !in 200..299)
+        if (data?.optBoolean("serverBinding") != true &&
+            net.mutate(JSONArray().put(stateOp(id, patch)), LABEL) !in 200..299)
             return Outcome(Result.RETRY)
         marks.clear()
         return when {
@@ -204,6 +213,11 @@ class OverlayDispatchJob(
             .put("where", d.optString("where").ifEmpty { if (queued) "waiting-mac" else "" })
         d.optJSONObject("execution")?.takeIf { it.optString("agent") in listOf("codex", "claude") }
             ?.let { out.put("execution", it) }
+        val args = job.getJSONObject("args")
+        if (d.optBoolean("desktop") && key.isNotEmpty() && d.optLong("reservedAt") > 0 &&
+            args.optJSONObject("execution")?.optString("agent") == "codex" &&
+            args.optJSONObject("assignment")?.optLong("reservedAt") == d.optLong("reservedAt"))
+            out.put("serverBinding", true)
         if (queued) out.put("queued", true)
         if (d.has("waitSec")) out.put("waitSec", d.get("waitSec"))
         return out
@@ -243,6 +257,8 @@ class OverlayDispatchJob(
         if (dispatched) return State.DISPATCHED
         val reserved = job.getJSONObject("reserved")
         val ours = ad != null && ad.optString("alias") == job.getString("project") &&
+            (job.optJSONObject("args")?.optJSONObject("assignment")?.has("reservedAt") != true ||
+                (ad.optLong("at") == job.getLong("at") && !meta.has("heldBy"))) &&
             row.optString("shareToUid") == reserved.getString("shareToUid")
         if (ours) return State.OURS
         val claims = meta.optJSONObject("claimedBy")?.length() ?: 0

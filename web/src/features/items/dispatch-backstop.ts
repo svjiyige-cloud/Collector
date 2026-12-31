@@ -21,7 +21,7 @@ import { mergedSnapshot } from "@/lib/snapshot";
 import { logDiag } from "@/lib/diag";
 import { acquireDispatchLock } from "../../../shared/dispatch-lock.mjs";
 import { projectTransport } from "@/lib/reserve-dispatch";
-import { postAgentDispatch, type AgentDispatchResult } from "@/lib/agent-dispatch";
+import { ReceiptUnknown, postAgentDispatch, type AgentDispatchResult } from "@/lib/agent-dispatch";
 import { queueMetaPatch, type MetaPatch } from "@/lib/meta-patch";
 import { trackOnlineJob } from "@/lib/online-jobs";
 import { PROJECT_EXECUTION, dispatchStuck, executionOf } from "@/lib/agent-execution";
@@ -159,13 +159,15 @@ async function adoptStuck(id: string, d: Deps): Promise<"dispatched" | "rolled-b
 			const r = await d.dispatch({
 				execution,
 				cwd: directCwdFor({ alias: a.alias, mac: a.mac === true, newProject: a.newProject === true }),
-				assignment: { ids: [fresh.id], project: a.mac ? "mac" : a.alias, create: !!(a.mac || a.newProject) },
+				assignment: { ids: [fresh.id], project: a.mac ? "mac" : a.alias, create: !!(a.mac || a.newProject),
+					...(execution?.agent === "codex" && typeof a.at === "number" && { reservedAt: a.at }) },
 				text: directBriefFor(fresh, { alias: a.alias, mac: a.mac === true, newProject: a.newProject === true }) + BACKSTOP_NOTE,
 				device: "mac",
 			});
-			d.patch(id, { set: backstopFinalMeta(freshMeta, a, r) });
+			if (!r.reservedAt) d.patch(id, { set: backstopFinalMeta(freshMeta, a, r) });
 			return "dispatched";
 		} catch (e) {
+			if (e instanceof ReceiptUnknown) return null;
 			const reason = e instanceof Error ? e.message : String(e);
 			// 补派不出去（Mac 离线 / 鉴权失败…）：按发起侧失败回滚同口径放回
 			// 收集箱——基线是刚重读的服务端行，持锁期间写，整列安全

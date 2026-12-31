@@ -348,7 +348,7 @@ export function Main() {
   // 图片上传离线队列：online/连接建立触发重传（items 传**全量**快照——含
   // 已解决/归档，否则 40 轮空转「等条目可见」2026-09-29 实锤；ref 取最新）
   const outboxItemsRef = useRef<Item[]>([]);
-  outboxItemsRef.current = [...all, ...resolvedItems, ...archived];
+  outboxItemsRef.current = useMemo(() => [...all, ...resolvedItems, ...archived], [all, resolvedItems, archived]);
   useEffect(() => {
     // 只读分享身份（2026-11-20）：图片重传是云端存储写，不跑
     if (isReadonlyAuth()) return;

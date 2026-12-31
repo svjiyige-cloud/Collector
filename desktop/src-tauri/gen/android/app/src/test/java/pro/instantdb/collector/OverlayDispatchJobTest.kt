@@ -203,6 +203,29 @@ class OverlayDispatchJobTest {
         }
     }
 
+    @Test fun authenticatedDesktopReservation_needsNoFinalWrite() {
+        val fx = Fixture()
+        fx.job.getJSONObject("args")
+            .put("execution", JSONObject().put("agent", "codex"))
+            .put("assignment", JSONObject().put("reservedAt", 1000))
+        val net = Fake(reply = { 200 to """{"ok":true,"data":{"desktop":true,"reservedAt":1000,"where":"mac","key":"k","queued":true}}""" })
+        assertEquals(OverlayDispatchJob.Result.QUEUED, fx.run(net).result)
+        assertEquals(listOf("read", "mutate", "dispatch"), kinds(net))
+    }
+
+    @Test fun boundRoundRetainsReservationWhenResponseIsLost() {
+        val fx = Fixture()
+        fx.job.getJSONObject("args")
+            .put("execution", JSONObject().put("agent", "codex"))
+            .put("assignment", JSONObject().put("reservedAt", 1000))
+        val net = Fake(throwOnDispatch = IOException("lost"))
+        assertEquals(OverlayDispatchJob.Result.RETRY, fx.run(net).result)
+        assertEquals(listOf("read", "mutate", "dispatch"), kinds(net))
+        net.row!!.getJSONObject("metadata").getJSONObject("agentDispatch").put("key", "server")
+        assertEquals(OverlayDispatchJob.Result.SUPERSEDED, fx.run(net).result)
+        assertEquals(1, net.dispatches)
+    }
+
     @Test fun queuedReceipt_isAcceptedWithoutKey() {
         val fx = Fixture()
         val net = Fake(reply = { 200 to """{"ok":true,"data":{"where":"waiting-mac","queued":true,"waitSec":300}}""" })

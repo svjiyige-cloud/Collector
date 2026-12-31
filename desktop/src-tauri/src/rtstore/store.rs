@@ -18,7 +18,9 @@ use tauri::{AppHandle, Emitter, Manager};
 use tokio::sync::mpsc;
 use unified_realtime::{spawn as rt_spawn, RtConfig, RtError, RtHandle, RtStatus, TxOp};
 
-use super::queue::{WalEntry, WalQueue};
+use super::queue::{op_is_items, WalEntry, WalQueue};
+#[path = "replay.rs"]
+mod replay;
 
 /// supervise 通道指令（命令侧 / 状态回调 → 守护任务）。
 pub enum Sup {
@@ -173,18 +175,6 @@ static RX_SLOT: OnceLock<Mutex<Option<mpsc::UnboundedReceiver<Sup>>>> = OnceLock
 
 /// 弃单 op 摘要（rt-write-failed 载荷）：op/entity/id/字段名——值不透传。
 /// 该 op 是否业务行写（items entity）——pending_items 守门口径（见其注释）。
-fn op_is_items(o: &TxOp) -> bool {
-    let entity = match o {
-        TxOp::Create { entity, .. }
-        | TxOp::Update { entity, .. }
-        | TxOp::Upsert { entity, .. }
-        | TxOp::Delete { entity, .. }
-        | TxOp::Link { entity, .. }
-        | TxOp::Unlink { entity, .. } => entity,
-    };
-    entity == "items"
-}
-
 fn op_brief(o: &TxOp) -> serde_json::Value {
     let fields = |data: &serde_json::Value| {
         data.as_object()
@@ -232,14 +222,7 @@ impl Shared {
     /// 数分钟不归零），旧口径按总 pending 守门 = 对齐永久暂缓，陈旧的
     /// resolved:false 快照行永不收敛。
     fn pending_items(&self) -> usize {
-        self.queue()
-            .map(|q| {
-                q.load()
-                    .iter()
-                    .filter(|e| e.ops.iter().any(op_is_items))
-                    .count()
-            })
-            .unwrap_or(0)
+        self.queue_stats().1
     }
 
     /// 该 key 的订阅级错误（未出错/已恢复 = None）。命令侧 rt_sub_error 用。
@@ -273,16 +256,9 @@ impl Shared {
         }
     }
 
-    /// WAL 一趟读出的 `(总条数, 含 items op 的条数)`（emit_status 用）。
+    /// 队列计数沿用已建索引，心跳和确认写入都不重复解析整份 WAL。
     fn queue_stats(&self) -> (usize, usize) {
-        match self.queue() {
-            Some(q) => {
-                let rows = q.load();
-                let items = rows.iter().filter(|e| e.ops.iter().any(op_is_items)).count();
-                (rows.len(), items)
-            }
-            None => (0, 0),
-        }
+        self.queue().map(|q| q.stats()).unwrap_or_default()
     }
 
     fn emit_write_failed(&self, mid: &str, code: &str, error: &str, ops: &[TxOp]) {
@@ -431,38 +407,7 @@ impl Shared {
         // 直接弃单（2026-12-10 collector_3beb9e55 实锤丢过一次编辑——create
         // 卡在 WAL、用户随即编辑，edit 先到服务端被拒）。顺序交给 WAL drain：
         // items 前置 + 同 id 超时跳过后续写，保证 create 先于 edit。
-        let same_row_pending = self
-            .queue()
-            .map(|q| {
-                let ids: Vec<String> = ops
-                    .iter()
-                    .filter_map(|o| match o {
-                        TxOp::Update { entity, id, .. } | TxOp::Create { entity, id, .. }
-                            if entity == "items" =>
-                        {
-                            Some(id.clone())
-                        }
-                        TxOp::Delete { entity, id } if entity == "items" => Some(id.clone()),
-                        _ => None,
-                    })
-                    .collect();
-                if ids.is_empty() {
-                    return false;
-                }
-                q.load().iter().any(|e| {
-                    e.mid != mid
-                        && e.ops.iter().any(|o| match o {
-                            TxOp::Update { entity, id, .. } | TxOp::Create { entity, id, .. } => {
-                                entity == "items" && ids.iter().any(|x| x == id)
-                            }
-                            TxOp::Delete { entity, id } => {
-                                entity == "items" && ids.iter().any(|x| x == id)
-                            }
-                            _ => false,
-                        })
-                })
-            })
-            .unwrap_or(false);
+        let same_row_pending = self.queue().is_some_and(|q| q.has_other_write(&mid, &ops));
         let open = self.status.load(Ordering::Relaxed) == 1 && !same_row_pending;
         let handle = self.inner.lock().unwrap().handle.clone();
         if open {
@@ -1589,14 +1534,25 @@ async fn drain(shared: &Arc<Shared>, handle: &RtHandle, my_gen: u64) {
     }
     let _guard = Guard(&shared.draining);
 
-    let entries = match shared.queue() {
-        Some(q) if !q.is_empty() => q.load(),
+    let queue = match shared.queue() {
+        Some(q) if !q.is_empty() => q,
         _ => return,
     };
-    let queue = match shared.queue() {
-        Some(q) => q,
-        None => return,
-    };
+    let mut entries = queue.load();
+    let duplicates = replay::duplicates(&entries);
+    if !duplicates.is_empty() {
+        let count = duplicates.len();
+        let mut skip = duplicates.into_iter().peekable();
+        let mut n = 0;
+        entries.retain(|e| {
+            let keep = skip.next_if_eq(&n).is_none();
+            if !keep { queue.remove(&e.mid); }
+            n += 1;
+            keep
+        });
+        println!("[rtstore] drain: coalesced {count} duplicate reminder writes");
+        shared.emit_status();
+    }
     if entries.is_empty() {
         return;
     }
@@ -1699,7 +1655,14 @@ async fn drain(shared: &Arc<Shared>, handle: &RtHandle, my_gen: u64) {
         } else {
             DRAIN_TX_TIMEOUT
         };
-        match tokio::time::timeout(tx_timeout, handle.transact(e.ops.clone())).await {
+        let Some(ops) = replay::check_receipts(handle, &e.ops).await else { break };
+        if shared.live_gen.load(Ordering::Relaxed) != my_gen { return; }
+        if ops.is_empty() {
+            queue.remove(&e.mid);
+            shared.emit_status();
+            continue;
+        }
+        match tokio::time::timeout(tx_timeout, handle.transact(ops)).await {
             Ok(Ok(())) => {
                 // 认准本轮开始时的那条队列（切号会换文件——别删到新账号的文件里）
                 queue.remove(&e.mid);

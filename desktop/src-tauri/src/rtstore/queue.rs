@@ -31,6 +31,18 @@ use unified_realtime::TxOp;
 #[path = "wal_index.rs"]
 mod wal_index;
 
+pub(super) fn op_is_items(o: &TxOp) -> bool {
+    let entity = match o {
+        TxOp::Create { entity, .. }
+        | TxOp::Update { entity, .. }
+        | TxOp::Upsert { entity, .. }
+        | TxOp::Delete { entity, .. }
+        | TxOp::Link { entity, .. }
+        | TxOp::Unlink { entity, .. } => entity,
+    };
+    entity == "items"
+}
+
 /// 一条待补发写（jsonl 一行）。mid 只作删除寻址，不参与协议。
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct WalEntry {
@@ -166,7 +178,7 @@ impl WalQueue {
                 {
                     Ok(mut f) => match f.write_all(format!("{line}\n").as_bytes()) {
                         Ok(()) => {
-                            if let Some(idx) = index.as_mut() { idx.push(mid, line.len()+1); }
+                            if let Some(idx) = index.as_mut() { idx.push(&entry, line.len()+1); }
                             true
                         },
                         Err(e) => {
@@ -255,9 +267,20 @@ impl WalQueue {
 
     /// 当前条数（rt-status 的 pending 数）。空文件/不存在 = 0。
     pub fn len(&self) -> usize {
-        let Ok(mut index) = self.lock.lock() else { return 0 };
+        self.stats().0
+    }
+
+    pub(super) fn stats(&self) -> (usize, usize) {
+        let Ok(mut index) = self.lock.lock() else { return (0, 0) };
         if index.is_none() { *index = wal_index::Index::rebuild(&self.path).ok(); }
-        index.as_ref().map_or(0, wal_index::Index::count)
+        index.as_ref().map_or((0, 0), wal_index::Index::stats)
+    }
+
+    pub(super) fn has_other_write(&self, mid: &str, ops: &[TxOp]) -> bool {
+        if !ops.iter().any(op_is_items) { return false; }
+        let Ok(mut index) = self.lock.lock() else { return true };
+        if index.is_none() { *index = wal_index::Index::rebuild(&self.path).ok(); }
+        index.as_ref().is_some_and(|idx| idx.has_other_write(mid, ops))
     }
 
     /// 坏行隔离自愈（撕裂纪律③，2026-11-15 collector_8f00bf16 实锤：WAL

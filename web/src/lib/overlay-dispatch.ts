@@ -15,7 +15,7 @@
 // 后台线程，任务先落盘再执行）= 占位写 → 派发 → 终态 / 回滚，附跨进程文件锁与
 // 阶段标记（进程被杀后按标记续跑，不重复起会话）。
 import type { AgentExecution } from "./agent-execution";
-import { postAgentDispatch } from "./agent-dispatch";
+import { ReceiptUnknown, postAgentDispatch } from "./agent-dispatch";
 import { projectTransport } from "./reserve-dispatch";
 import { tCurrent } from "@/i18n";
 import { toast } from "sonner";
@@ -31,7 +31,7 @@ export interface OverlayDispatchJob {
 	/** 第二段 op：已派发标记（独立成 op——见文件头②）。 */
 	reserved: { shareToUid: string; claimed: true; metadata: Record<string, unknown> };
 	/** 派发请求（gw /api/agent-dispatch 的 args，前端已组装好任务书正文）。 */
-	args: { assignment: { ids: string[]; project: string; create: boolean }; cwd: string; text: string; device: "mac"; execution: AgentExecution };
+	args: { assignment: { ids: string[]; project: string; create: boolean; reservedAt?: number }; cwd: string; text: string; device: "mac"; execution: AgentExecution };
 	/** 终态模板：原生把回执的 key / where（排队受理另带 queued / waitSec）合并进去。 */
 	final: { router: Record<string, unknown>; agentDispatch: Record<string, unknown> };
 	/** 回滚写入（派发失败：条目回收集箱等待重试）。 */
@@ -102,9 +102,10 @@ export async function runOverlayDispatchJob(job: OverlayDispatchJob): Promise<vo
 	}
 	try {
 		const r = await postAgentDispatch(job.args);
-		void mutate([state(overlayFinalState(job, r))]).catch(() => {});
+		if (!r.reservedAt) void mutate([state(overlayFinalState(job, r))]).catch(() => {});
 		toast.success(job.okToast);
 	} catch (e) {
+		if (e instanceof ReceiptUnknown) return;
 		void mutate([state(job.rollback)]).catch(() => {});
 		fail(e instanceof Error ? e.message : tCurrent("ed.share.channelDown"));
 	}

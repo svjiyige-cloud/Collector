@@ -24,6 +24,10 @@ import { currentScopeTag } from "./account-scope";
 import { sendNotify } from "@/lib/notify";
 import { isNotifyDelivered, markNotifyDelivered } from "@/lib/notice-watch";
 
+import { localWritesPending } from "@/lib/rt-bridge";
+import { rolloverGuard } from "./reminder-rollover";
+
+const rollOnce = rolloverGuard();
 const KEY = "collector:reminded";
 const FIFO = 500;
 const TICK_MS = 30_000;
@@ -101,9 +105,8 @@ export function useReminders(items: Item[], leadMin: number) {
         const next = nextDueAt(rec.recurring, rec.anchor, due.dueAt, now);
         const exp = expireOf(it.metadata);
         if (exp !== null && next >= exp) continue;
-        void db
-          .transact(db.tx.items[it.id].update({ metadata: { ...(it.metadata ?? {}), dueAt: next } }))
-          .catch(() => {});
+        rollOnce(scope, it.id, due.dueAt, next, now, localWritesPending, () =>
+          db.transact(db.tx.items[it.id].update({ metadata: { ...(it.metadata ?? {}), dueAt: next } })));
         continue;
       }
       if (lead < 0) continue;

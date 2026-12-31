@@ -1,3 +1,4 @@
+import { logDiag } from "@/lib/diag";
 import { applyMetaPatch, beginDirect } from "@/lib/meta-patch";
 import { routeEdit } from "@/lib/route-edit";
 import { reserveDispatch } from "@/lib/reserve-dispatch";
@@ -147,7 +148,7 @@ export interface MemberRow {
 export type { AgentTarget } from "./mention-targets";
 import { pvAgentTarget, TEAM_AGENT_ALIAS, MAC_AGENT_ALIAS, MAC_AGENT_CWD } from "./mention-targets";
 import { DEFAULT_AGENT_CWD as MAIN_AGENT_CWD } from "./mention-targets";
-import { postAgentDispatch } from "@/lib/agent-dispatch";
+import { ReceiptUnknown, postAgentDispatch } from "@/lib/agent-dispatch";
 export { DEFAULT_AGENT_TARGETS } from "./mention-targets";
 import { scheduleIntentOf, type AgentScheduleIntent } from "@/lib/schedule-intent";
 import { formatWhen, recurringLabel } from "@/lib/when-parse";
@@ -271,15 +272,23 @@ async function dispatchMacAgent(
 		toast.error(tr("ed.share.macDenied"));
 		return;
 	}
+	const at = Date.now();
+	const desktop = execution.agent === "codex";
+	if (desktop) void db.transact(db.tx.items[item.id].update({
+		shareToUid: agentShareValue(MAC_AGENT_ALIAS), claimed: true,
+		metadata: dropPersonalOnShare({ ...item.metadata,
+			agentDispatch: { execution, alias: MAC_AGENT_ALIAS, key: "", where: "", at, mac: true },
+		}, agentShareValue(MAC_AGENT_ALIAS)),
+	}));
 	try {
 		const r = await postAgentDispatch({
 			execution,
 			cwd: MAC_AGENT_CWD,
-			assignment: { ids: [item.id], project: "mac", create: true },
+			assignment: { ids: [item.id], project: "mac", create: true, ...(desktop && { reservedAt: at }) },
 			text: macBrief(item),
 			device: "mac",
 		});
-		db.transact(
+		if (!r.reservedAt) db.transact(
 			db.tx.items[item.id].update({
 				// 任务流量口径（agent: 前缀；不进「已发送」——同 @agent 派活族）
 				shareToUid: agentShareValue(MAC_AGENT_ALIAS),
@@ -296,6 +305,10 @@ async function dispatchMacAgent(
 		);
 		toast.success(tr("ed.share.macDispatched"));
 	} catch (e) {
+		if (e instanceof ReceiptUnknown) return;
+		if (desktop) void db.transact(db.tx.items[item.id].update({
+			shareToUid: null, claimed: false, metadata: item.metadata ?? null,
+		}));
 		toast.error(
 			tr("ed.share.macFailed", {
 				msg: e instanceof Error ? e.message : tr("ed.share.channelDown"),
@@ -395,12 +408,12 @@ async function dispatchProjectAgent(
 			// 任务书自建；既有形态 cwd = 项目目录本身，cchive 反映射直达）
 			execution,
 			cwd: create ? MAC_AGENT_CWD : target.cwd?.trim() || `${MAC_AGENT_CWD}${name}`,
-			assignment: { ids: [item.id], project: name, create },
+			assignment: { ids: [item.id], project: name, create, ...(execution.agent === "codex" && { reservedAt: at }) },
 			text: projectBrief(item, { name, create }),
 			device: "mac",
 		});
-		// ② 成功：补写会话键（基于乐观档，不洗窗口期他端写）
-		db.transact(
+		// 桌面回执由服务端绑定。旧通道保持原来的终态写。
+		if (!r.reservedAt) db.transact(
 			db.tx.items[item.id].update({
 				metadata: {
 					...optimisticMeta(),
@@ -423,6 +436,7 @@ async function dispatchProjectAgent(
 				: tr("ed.share.projDispatched", { name })
 		);
 	} catch (e) {
+		if (e instanceof ReceiptUnknown) return;
 		// ③ 失败回滚：恢复派发前快照（条目回收集箱，最终状态同「未动过」）
 		db.transact(
 			db.tx.items[item.id].update({
@@ -590,7 +604,7 @@ async function dispatchProjectBatchInner(items: Item[], name: string, override?:
 			reserved: { shareToUid: share, claimed: true, metadata: row0.metadata },
 			args: {
 				execution, cwd: `${MAC_AGENT_CWD}${name}`,
-				assignment: { ids: [row0.it.id], project: name, create: false },
+				assignment: { ids: [row0.it.id], project: name, create: false, ...(execution.agent === "codex" && { reservedAt: at }) },
 				text: projectBrief(row0.it, { name, create: false }), device: "mac",
 			},
 			final: {
@@ -630,17 +644,21 @@ async function dispatchProjectBatchInner(items: Item[], name: string, override?:
 	}
 	let reserved = false;
 	try {
-		await write(({ metadata }) => ({ ...save, shareToUid: share, claimed: true, metadata }), true);
+		// Start the authenticated request in the same turn as the WAL write.
+		// Do not wait for the WebView to resume after a slow socket ack.
+		const saving = write(({ metadata }) => ({ ...save, shareToUid: share, claimed: true, metadata }), true);
+		if (reservation || execution.agent !== "codex") await saving;
+		else void saving.catch(e => logDiag("agent-dispatch", String(e), "error"));
 		reserved = true;
 		takeoverGate?.finish(true);
 		const r = await postAgentDispatch({
 			execution,
 			cwd: `${MAC_AGENT_CWD}${name}`,
-			assignment: { ids: items.map(it => it.id), project: name, create: false },
+			assignment: { ids: items.map(it => it.id), project: name, create: false, ...(execution.agent === "codex" && { reservedAt: at }) },
 			text: items.length === 1 ? projectBrief(items[0], { name, create: false }) : projectBatchBrief(items, { name }),
 			device: "mac",
 		});
-		void write(({ metadata }) => ({
+		if (!r.reservedAt) void write(({ metadata }) => ({
 			shareToUid: share, claimed: true,
 			metadata: {
 				...metadata,
@@ -652,6 +670,7 @@ async function dispatchProjectBatchInner(items: Item[], name: string, override?:
 		toast.success(tr(items.length === 1 ? "ed.share.projDispatched" : "ed.share.batchProjDispatched", { name, n: items.length }));
 		return true;
 	} catch (e) {
+		if (e instanceof ReceiptUnknown) return true;
 		if (!reserved) takeoverGate?.finish(false);
 		if (reserved) void write(({ it, base }) => {
 			const takeover = (save || it.metadata?.routeNow === true) && !it.metadata?.router;
