@@ -28,7 +28,8 @@ import { continueFromNotice, followUpFromNotice, routeBySource } from "@/feature
 import { noticeContinueDraftOf, saveNoticeContinueDraft } from "@/features/notice/notice-continue-draft";
 import { markNoticeContinueSent, submitNoticeDispatch } from "@/features/notice/notice-continue-state";
 import { useHandoffReceipts } from "./handoff-receipts";
-import { ownerHandoff, noticeContinueOf, type NoticeContinue, type NoticeItem } from "@/lib/notice";
+import { feedbackInstruction } from "./feedback-instruction";
+import { noticeOf, ownerHandoff, noticeContinueOf, type NoticeContinue, type NoticeItem } from "@/lib/notice";
 
 /** 「下一步指令」chip（挂 NoticeActionRow 的 chip 行——独立于 actions 数组）。
  * ask = 无会话可回的通知（HTTP 通知类）的「追问」形态（2026-11-23
@@ -145,6 +146,15 @@ export function NoticeContinueRow({
   // 只是往返载体。
   const [draft, setDraft] = useState(() => noticeContinueDraftOf(item.id));
   const { text: next, execution } = draft;
+  const split = noticeOf(item)?.kind === "feedback-pipeline" &&
+    /^反馈(?:需要决策|需人工核实)(?:\s|·|$)/.test(item.title ?? "");
+  const customer = split ? draft.customer.trim() : "";
+  const customerRef = useNoticeInput(open && split, draft.customer);
+  const [review, setReview] = useState(false);
+  const message = split ? feedbackInstruction(next, customer) : next.trim();
+  const overflow = split && message.length > 1500;
+  const sendLabel = split ? t(customer ? "notice.nextStep.reviewCustomer" : "notice.nextStep.agentOnly")
+    : t(reply ? "notice.nextStep.replySend" : "notice.nextStep.go");
   const origin = originalExecution(item.metadata);
   const receipts = useHandoffReceipts();
   const event = ownerHandoff(item);
@@ -153,8 +163,9 @@ export function NoticeContinueRow({
       ? t("notice.nextStep.viaOrigin", { project: cont.project })
       : t("notice.nextStep.viaProject", { project: cont.project });
   const updateDraft = (value: typeof draft) => {
+    setReview(false);
     setDraft({ ...value, unconfirmed: false });
-    saveNoticeContinueDraft(item.id, value.text, value.execution);
+    saveNoticeContinueDraft(item.id, value.text, value.execution, false, value.customer);
   };
   const [busy, setBusy] = useState(false);
   const ref = useNoticeInput(open, next);
@@ -201,9 +212,12 @@ export function NoticeContinueRow({
     return () => { active = false; };
   }, [submission, item.id, onSent, onDone, onFail]);
 
-  const submit = (choice?: string) => {
+  const submit = (choice?: string, confirmed = false) => {
     if (busy || submission || (choice && sent)) return;
-    const text = choice || next.trim();
+    if (!choice && (!open || overflow || (!next.trim() && !customer))) return;
+    if (!choice && customer && !confirmed) return setReview(true);
+    setReview(false);
+    const text = choice || message;
     if (!text) return;
     const send = () => cont
       ? continueFromNotice(item, text, cont, undefined, { execution, reply })
@@ -215,7 +229,7 @@ export function NoticeContinueRow({
     const track = event && receipts && !sent;
     if (track && !receipts.begin(event.key, choices.findIndex(c => c.label === choice))) return;
     setBusy(true);
-    if (!choice) updateDraft({ text: "", execution: undefined, unconfirmed: false });
+    if (!choice) updateDraft({ text: "", customer: "", execution: undefined, unconfirmed: false });
     onSent?.();
     void (async () => {
       const ok = await send();
@@ -266,11 +280,12 @@ export function NoticeContinueRow({
         >
           {!choices.length && open && <div className="notice-route">{route}</div>}
           {draft.unconfirmed && !busy && <p role="status" className="px-1.5 py-1 text-xs text-amber-700 dark:text-amber-400">{t("notice.nextStep.noReceipt")}</p>}
+          {split && <div className="px-1.5 pt-1 text-xs font-medium">{t("notice.nextStep.internal")}</div>}
           <textarea
             readOnly={busy || !!submission}
-            aria-label={t(reply ? "notice.nextStep.replyChip" : "notice.nextStep.chip")}
+            aria-label={t(split ? "notice.nextStep.internal" : reply ? "notice.nextStep.replyChip" : "notice.nextStep.chip")}
             ref={ref}
-            rows={3}
+            rows={split ? 2 : 3}
             value={next}
             onChange={(e) => updateDraft({ ...draft, text: e.target.value })}
             onKeyDown={(e) => {
@@ -280,7 +295,7 @@ export function NoticeContinueRow({
               e.preventDefault();
               void submit();
             }}
-            placeholder={
+            placeholder={split ? t("notice.nextStep.internalHint") :
               reply
                 ? t("notice.nextStep.replyHint")
                 : cont?.sid || cont?.key
@@ -289,19 +304,35 @@ export function NoticeContinueRow({
             }
             className="notice-input w-full bg-transparent px-1.5 text-sm outline-none"
           />
-          <div className="flex items-center justify-between gap-1">
+          {split && <>
+            <div className="px-1.5 pt-1 text-xs font-medium">{t("notice.nextStep.customer")}</div>
+            <textarea ref={customerRef} rows={2} readOnly={busy || !!submission}
+              className="notice-input w-full bg-transparent px-1.5 text-sm outline-none"
+              aria-label={t("notice.nextStep.customer")} placeholder={t("notice.nextStep.customerHint")}
+              value={draft.customer} onChange={e => updateDraft({ ...draft, customer: e.target.value })}
+              onKeyDown={e => { if (isPrimarySubmit(e)) { e.preventDefault(); submit(); } }} />
+            {overflow && <p role="alert" className="px-1.5 text-xs text-destructive">{t("notice.nextStep.overflow", { n: message.length - 1500 })}</p>}
+          </>}
+          {review && customer ? <div className="rounded-lg bg-background p-2 text-sm">
+            <p className="text-xs font-medium">{t("notice.nextStep.confirmHint")}</p>
+            <p className="my-2 whitespace-pre-wrap break-words">{customer}</p>
+            <div className="flex justify-end gap-3">
+              <button type="button" onClick={() => setReview(false)}>{t("notice.nextStep.editReply")}</button>
+              <button type="button" className="rounded-lg bg-emerald-700 px-3 py-2 text-white" onClick={() => submit(undefined, true)}>{t("notice.nextStep.confirmReply")}</button>
+            </div>
+          </div> : <div className="flex flex-wrap items-center justify-between gap-1">
             {open && <fieldset disabled={busy} className="contents"><ExecutionOverride origin={origin} value={execution ?? origin} onChange={(execution) => updateDraft({ ...draft, execution })} /></fieldset>}
             <button
               type="button"
-              disabled={!next.trim() || busy || !!submission}
+              disabled={(!next.trim() && !customer) || overflow || busy || !!submission}
               onClick={() => void submit()}
-              title={t(reply ? "notice.nextStep.replySend" : "notice.nextStep.go")}
-              aria-label={t(reply ? "notice.nextStep.replySend" : "notice.nextStep.go")}
-              className="outline-hidden ml-auto flex size-8 shrink-0 items-center justify-center rounded-full bg-emerald-500 text-white transition-colors hover:bg-emerald-600 disabled:bg-muted disabled:text-muted-foreground/60"
+              title={sendLabel}
+              aria-label={sendLabel}
+              className={split ? "ml-auto rounded-lg bg-emerald-700 px-3 py-2 text-xs text-white disabled:opacity-50" : "outline-hidden ml-auto flex size-8 shrink-0 items-center justify-center rounded-full bg-emerald-500 text-white transition-colors hover:bg-emerald-600 disabled:bg-muted disabled:text-muted-foreground/60"}
             >
-              {reply ? <Send className="size-4" /> : <Play className="size-4" />}
+              {split ? sendLabel : reply ? <Send className="size-4" /> : <Play className="size-4" />}
             </button>
-          </div>
+          </div>}
         </div>
       </div>
     </div>

@@ -20,6 +20,7 @@ const MAX_DRAFTS = 20;
 
 interface DraftRow {
   text: string;
+  customer?: string;
   agentExecution?: AgentExecution;
   /** 最近写入时间（LRU 依据）。 */
   at: number;
@@ -43,19 +44,20 @@ export function noticeContinueDraftOf(itemId: string) {
   const execution = executionOf(row);
   return {
     text: typeof row?.text === "string" ? row.text : "",
+    customer: typeof row?.customer === "string" ? row.customer : "",
     execution,
     unconfirmed: row?.unconfirmed === true,
   };
 }
 
 /** 写/清草稿（text 为空 = 摘除该条）。 */
-export function saveNoticeContinueDraft(itemId: string, text: string, agentExecution?: AgentExecution, unconfirmed = false): void {
+export function saveNoticeContinueDraft(itemId: string, text: string, agentExecution?: AgentExecution, unconfirmed = false, customer = ""): void {
   const map = readAll();
-  if (!text) {
+  if (!text && !customer) {
     if (!(itemId in map)) return;
     delete map[itemId];
   } else {
-    map[itemId] = { text, agentExecution, unconfirmed, at: Date.now() };
+    map[itemId] = { text, customer, agentExecution, unconfirmed, at: Date.now() };
   }
   try {
     const keys = Object.keys(map);
@@ -78,5 +80,6 @@ export function saveNoticeContinueDraft(itemId: string, text: string, agentExecu
 
 /** 有草稿判定（NoticeActionRow 的 contOpen 初值——重开弹窗自动展开）。 */
 export function hasNoticeContinueDraft(itemId: string): boolean {
-  return !!readAll()[itemId]?.text;
+  const row = readAll()[itemId];
+  return !!(row?.text || row?.customer);
 }

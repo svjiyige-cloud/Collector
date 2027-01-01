@@ -30,11 +30,11 @@ const dispatches = new Map<string, Promise<boolean>>();
 export function submitNoticeDispatch(item: NoticeItem, draft: ReturnType<typeof noticeContinueDraftOf>, send: () => Promise<boolean>) {
   const pending = dispatches.get(item.id);
   if (pending) return pending;
-  saveNoticeContinueDraft(item.id, draft.text, draft.execution, true);
+  saveNoticeContinueDraft(item.id, draft.text, draft.execution, true, draft.customer);
   const request = Promise.resolve().then(send).catch(() => false).then(ok => {
     if (ok) {
       const saved = noticeContinueDraftOf(item.id);
-      if (saved.unconfirmed && saved.text === draft.text) saveNoticeContinueDraft(item.id, "");
+      if (saved.unconfirmed && saved.text === draft.text && saved.customer === draft.customer) saveNoticeContinueDraft(item.id, "");
       markNoticeContinueSent(item);
     }
     return ok;
